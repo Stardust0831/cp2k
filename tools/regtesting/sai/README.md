@@ -15,14 +15,30 @@ the tester's private state directory. Slurm then runs the regressions inside the
 full published CP2K SIF on four V100 GPUs, with four MPI ranks and four OpenMP
 threads per rank. There is no explicit Slurm memory request.
 
-The existing controller is reused from
-[`AI4SAI/sai-hpc-software@f6eab22`](https://github.com/AI4SAI/sai-hpc-software/tree/f6eab22f4580968afa74dc11fe28033af7c59cf6/controller).
+The controller snapshot for this branch is
+[`AI4SAI/sai-hpc-software@a5e6fc1`](https://github.com/AI4SAI/sai-hpc-software/tree/a5e6fc19b74c840abcbbd6625ef35c8f8fc01676/controller).
 It selects nine upstream cases from `regtest-cusolver`, `regtest-elpa`,
 `regtest-elpa-2`, and `regtest-elpa-qr` at the exact image source revision.
 ELPA-specific settings are adapted for cuSOLVERMp; numerical references and
 tolerances are retained. Acceptance requires numerical checks, six positive
 cuSOLVERMp timer paths, four distinct rank/GPU assignments, the full image's
 feature flags, and successful final Slurm accounting.
+
+The packager follows local Python imports and sibling data from the image's
+frozen Git revision. This supports both legacy `matchers.py` and current
+`matchers.toml`, including `matcher_classes.py` and transitive helpers. Missing
+dependencies fail before Slurm submission. The tester requires Python 3.11+
+with standard-library `tomllib`; its actual container interpreter is recorded in
+`results/harness-runtime.json`. Offline tests start real packaged old/new
+harnesses with site packages disabled and check unchanged numerical references.
+
+Deploy the reviewed controller snapshot and update `code/version.json` using
+the existing owner maintenance access before requesting the next test. The
+restricted relay key still accepts only its five fixed operations and cannot
+install code. Preserve earlier failure directories and archives. A changed
+trusted controller version makes the existing once-per-image selection eligible
+again; later unchanged image/version pairs are skipped. Offline packaging tests
+do not establish GPU acceptance or a successful natural schedule trigger.
 
 ## Results and recovery
 
