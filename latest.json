@@ -1,13 +1,22 @@
 {
-  "accounting": null,
-  "action_url": "https://github.com/Stardust0831/cp2k/actions/runs/47063122631",
-  "completed_at": "2026-12-03T08:03:56.086118+00:00",
-  "error": "Command '['git', '-c', 'safe.directory=/org/org-open-sai/cp2k-ci/cp2k-cusolvermp-tester/delivery/cache/repositories/cp2k', '--git-dir=/org/org-open-sai/cp2k-ci/cp2k-cusolvermp-tester/delivery/cache/repositories/cp2k', 'show', '3d5d2e53f790f2bb141e53f5828b042784dd6017:tests/matchers.py']' returned non-zero exit status 128.",
-  "image_sha256": "85bd9dea9663099dac7a43f8771d2dbb150638d6e10215752994554ac902ee57",
-  "job": null,
-  "run_id": "github-47063122631-1",
+  "accounting": {
+    "account": "org-open-sai",
+    "allocation": "billing=600,cpu=32,gres/gpu=4,mem=60G,node=1",
+    "elapsed": "00:01:10",
+    "exit_code": "1:0",
+    "job": "3199630",
+    "nodes": "16v100n23",
+    "state": "FAILED",
+    "user": "cp2k-ci"
+  },
+  "action_url": "https://github.com/Stardust0831/cp2k/actions/runs/47068778054",
+  "completed_at": "2026-12-03T08:43:05.466550+00:00",
+  "error": "Slurm FAILED, exit 1:0, user cp2k-ci, account org-open-sai",
+  "image_sha256": "28097f247edfdd6cb7e9248253acafc3313c5b079133bfd40e3c2d89cd91ec8d",
+  "job": "3199630",
+  "run_id": "github-47068778054-1",
   "server_version": {
-    "controller_sha": "f6eab22f4580968afa74dc11fe28033af7c59cf6",
+    "controller_sha": "a5e6fc19b74c840abcbbd6625ef35c8f8fc01676",
     "files": {
       "entry.py": "ff192dbc970b09cef3e6a88cb6b6126d71a966db834910ceb4adfee8ce7891a1",
       "server.py": "6c5edc36a4729491b5fbc763c967393c43b81a4cfb81281ed33533128c91fee5"
