@@ -2,10 +2,10 @@
 
 Computing resources are provided by [OPEN-SAI](https://www.open-sai.com/?lang=en-US) (Open Source Supercomputing Center of SAI).
 
-Four V100 GPUs, four MPI ranks and four OpenMP threads per rank. Tests run inside the complete accepted daily CP2K Apptainer image.
+Four V100 GPUs, four MPI ranks and four OpenMP threads per rank. Tests run inside the complete build-verified CP2K Apptainer image.
 
-[Latest report](report.txt) · [Detailed results](summary.md) · [Latest Action](https://github.com/Stardust0831/cp2k/actions/runs/47080925382)
+[Latest report](report.txt) · [Detailed results](summary.md) · [Latest Action](https://github.com/Stardust0831/cp2k/actions/runs/47546133396)
 
 Raw inputs, outputs and provenance are retained in Action artifacts for 90 days and on SAI. The source commit in the report identifies the tested image.
 
-An isolated self-hosted runner on the relay VPS checks hourly for newly published development/16V100 images. Each image is tested once unless manually requested. SAI accepts only the fixed tester commands through a dedicated restricted SSH key.
+An isolated self-hosted runner on the relay VPS checks hourly for new development/16V100 builds and refreshes the test each Beijing day. SAI accepts only the fixed tester commands through a dedicated restricted SSH key.
