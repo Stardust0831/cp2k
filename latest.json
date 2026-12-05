@@ -2,21 +2,21 @@
   "accounting": {
     "account": "org-open-sai",
     "allocation": "billing=600,cpu=32,gres/gpu=4,mem=60G,node=1",
-    "elapsed": "00:01:19",
+    "elapsed": "00:01:08",
     "exit_code": "1:0",
-    "job": "3308927",
-    "nodes": "16v100n19",
+    "job": "3311438",
+    "nodes": "16v100n38",
     "state": "FAILED",
     "user": "cp2k-ci"
   },
-  "action_url": "https://github.com/Stardust0831/cp2k/actions/runs/47546133396",
-  "completed_at": "2026-12-05T17:11:10.323195+00:00",
+  "action_url": "https://github.com/Stardust0831/cp2k/actions/runs/47559887410",
+  "completed_at": "2026-12-05T19:31:27.253656+00:00",
   "error": "Slurm FAILED, exit 1:0, user cp2k-ci, account org-open-sai",
   "image_sha256": "edd12f499f48c09c3e76aa7f0036831a644c68aae5de25405cfbe95743b611e8",
-  "job": "3308927",
-  "run_id": "github-47546133396-1",
+  "job": "3311438",
+  "run_id": "github-47559887410-1",
   "server_version": {
-    "controller_sha": "a5e6fc19b74c840abcbbd6625ef35c8f8fc01676",
+    "controller_sha": "15e28a9c0c089a320848f6181b1faff0c1d63763",
     "files": {
       "entry.py": "ff192dbc970b09cef3e6a88cb6b6126d71a966db834910ceb4adfee8ce7891a1",
       "server.py": "305bccea6770b61a0f14675421b833061182035c52b411ed1bb594a7d451c08d"
