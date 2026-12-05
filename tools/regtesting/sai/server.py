@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Trusted SAI operations: fixed suite, resources, paths, and job template."""
 import argparse
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import fcntl
 import hashlib
 import json
@@ -37,10 +37,10 @@ def records():
     result = []
     for path in (PROJECT / "containers/software/cp2k/development").glob("*/16V100/*.json"):
         item = json.loads(path.read_text())
-        if all(item.get(k) is True for k in ("build_verified", "verified", "published")):
+        if not path.is_symlink() and item.get("build_verified") is True:
             result.append((path.with_suffix(".sif").stat().st_mtime_ns, path, item))
     if not result:
-        raise ValueError("no accepted development/16V100 image")
+        raise ValueError("no build-verified development/16V100 image")
     return sorted(result, key=lambda item: (item[0], str(item[1])))
 
 
@@ -59,6 +59,9 @@ def latest():
     if sync["status"] != "OK" or not 0 <= age <= 2 * 3600:
         raise ValueError("daily image delivery failed or is stale: " + str(sync))
     _, path, item = records()[-1]
+    if (str(path), item["identity"]["source_sha"], item["sha256"]) != (
+            sync["manifest"], sync["source_sha"], sync["image_sha256"]):
+        raise ValueError("delivery heartbeat and selected image differ")
     return dict(source_sha=item["identity"]["source_sha"], image_sha256=item["sha256"],
                 manifest=str(path), server_version=json.loads((ROOT / "code/version.json").read_text()))
 
@@ -194,11 +197,13 @@ def start(run_id, image_sha, workflow_sha, mode):
     previous_path = STATE / "completed" / (image_sha + ".json")
     if mode == "once" and previous_path.exists():
         previous = json.loads(previous_path.read_text())
-        if previous["server_version"] == version:
+        beijing = timezone(timedelta(hours=8))
+        tested = datetime.fromisoformat(previous["completed_at"]).astimezone(beijing).date()
+        if previous["server_version"] == version and previous["status"] == "OK" and tested == datetime.now(beijing).date():
             return dict(previous, skipped=True)
     choices = [item for _, _, item in records() if item["sha256"] == image_sha]
     if not choices:
-        raise ValueError("requested image is not an accepted 16V100 daily image")
+        raise ValueError("requested image is not a build-verified 16V100 daily image")
     manifest = load_artifact(PROJECT, choices[-1]["artifact"], software="cp2k", target="16v100-avx2")
     identity = manifest["identity"]
     task.mkdir(mode=0o700)

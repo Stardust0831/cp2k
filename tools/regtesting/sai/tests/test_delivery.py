@@ -74,6 +74,23 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(self.git("--git-dir=" + str(repository), "show",
                                   self.revision + ":tests/do_regtest.py"), "# pinned harness\n")
 
+    def test_candidate_keeps_production_status_and_can_be_promoted(self):
+        self.record.update(published=False, verified=False)
+        self.image.with_suffix(".json").write_text(json.dumps(self.record))
+        result = delivery.deliver(self.source, self.destination)
+        sidecar = Path(result["manifest"])
+        self.assertFalse(json.loads(sidecar.read_text())["published"])
+        self.record.update(published=True, verified=True)
+        self.image.with_suffix(".json").write_text(json.dumps(self.record))
+        self.assertEqual(delivery.deliver(self.source, self.destination), result)
+        self.assertEqual(json.loads(sidecar.read_text())["producer"]["record"], self.record)
+
+    def test_unverified_build_is_ineligible(self):
+        self.record["build_verified"] = False
+        self.image.with_suffix(".json").write_text(json.dumps(self.record))
+        with self.assertRaisesRegex(ValueError, "no build-verified"):
+            delivery.deliver(self.source, self.destination)
+
     def test_missing_source_does_not_publish_sidecar(self):
         self.record["identity"]["source_sha"] = "0" * 40
         self.image.with_suffix(".json").write_text(json.dumps(self.record))

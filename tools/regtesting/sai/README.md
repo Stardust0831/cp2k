@@ -1,9 +1,10 @@
 # SAI four-GPU cuSOLVERMp tester
 
 This fork's Action uses a small relay VPS to test the complete CP2K image
-published by the existing daily SAI build. The workflow checks hourly for a new
-accepted `development/16V100` image. An unchanged image and controller version
-allocate no GPUs; `workflow_dispatch` with `force=true` requests a retest.
+produced by the existing daily SAI build. The workflow checks hourly for a
+build-verified `development/16V100` image independently of deployment and
+other partitions. A successful image/controller pair is reused for the rest
+of the Beijing calendar day. A manual dispatch with `force=true` requests a retest.
 Scheduled workflows must be present on the fork's default branch.
 
 The relay runs on `DO2-cp2k` and connects as the SAI service account `cp2k-ci`.
@@ -12,7 +13,7 @@ Jobs use the `org-open-sai` Slurm account. A dedicated SSH key can invoke only `
 inputs, resources, and job script. The client cannot upload a script or request
 a shell. An Ubuntu Apptainer submission container exposes the Slurm clients and
 the tester's private state directory. Slurm then runs the regressions inside the
-full published CP2K SIF on four V100 GPUs, with four MPI ranks and four OpenMP
+full CP2K SIF on four V100 GPUs, with four MPI ranks and four OpenMP
 threads per rank. There is no explicit Slurm memory request.
 
 The controller snapshot for this branch is
@@ -36,8 +37,7 @@ Deploy the reviewed controller snapshot and update `code/version.json` using
 the existing owner maintenance access before requesting the next test. The
 restricted relay key still accepts only its five fixed operations and cannot
 install code. Preserve earlier failure directories and archives. A changed
-trusted controller version makes the existing once-per-image selection eligible
-again; later unchanged image/version pairs are skipped. Offline packaging tests
+trusted controller version makes the same image eligible again. Offline packaging tests
 do not establish GPU acceptance or a successful natural schedule trigger.
 
 ## Results and recovery
@@ -60,7 +60,7 @@ inspection. A manual hold after release is preserved. The Action waits at most
 
 If the VPS is offline before an Action starts, no fresh report can be published;
 the dashboard's report-age indication remains necessary. The tester observes
-accepted daily images, so build/publication failures remain the responsibility
+build-verified daily images, so build/publication failures remain the responsibility
 of the existing build workflow.
 
 ## Ordinary-user deployment
@@ -72,7 +72,7 @@ to enable user lingering. These are checked on the actual hosts.
 
 SAI root: `/org/org-open-sai/cp2k-ci/cp2k-cusolvermp-tester`.
 Relay root: `/home/cp2k/ci`.
-The accepted image catalog and source cache live in `delivery/` under the SAI
+The tester image catalog and source cache live in `delivery/` under the SAI
 root. The service account needs no access to the build project's directory.
 Historical runs remain in the previous tester directory under that project.
 
@@ -87,10 +87,10 @@ access only to `delivery/`; inherited ACLs must let `cp2k-ci` read its contents.
 The producer receives no access to the service account's SSH keys, code, or
 test state. The helper needs no SSH credential and allocates no GPUs.
 
-The helper selects the latest accepted image, verifies its checksum, and
+The helper selects the latest build-verified image, verifies its checksum, and
 delivers its exact Git revision before atomically publishing the local sidecar.
 The sidecar retains the original producer record and its hash. SIF bytes are
-copied into the service home with its inherited permissions. Only accepted Git
+copied into the service home with its inherited permissions. Only tested-image Git
 revisions are fetched; no symlinks or Git alternates enter the producer tree.
 The mirror keeps earlier delivered revisions for interrupted tests. A failed
 delivery or a heartbeat older than two hours makes the tester report an

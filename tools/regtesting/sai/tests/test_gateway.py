@@ -100,7 +100,8 @@ class GatewayTests(unittest.TestCase):
                 self.assertIn(f"user {user}, account {account}", result["error"])
 
     def test_same_image_skips_without_allocating(self):
-        previous = dict(self.request, status="OK", terminal=True, run_id=self.task.name)
+        previous = dict(self.request, status="OK", terminal=True, run_id=self.task.name,
+                        completed_at=server.datetime.now(server.timezone.utc).isoformat())
         server.write(self.task / "results/final.json", previous)
         (self.root / "state/completed").mkdir()
         server.write(self.root / "state/completed" / ("b" * 64 + ".json"), previous)
@@ -111,6 +112,11 @@ class GatewayTests(unittest.TestCase):
             result = server.start("github-124-1", "b" * 64, "a" * 40, "once")
         self.assertTrue(result["skipped"])
         capture.assert_not_called()
+        previous["completed_at"] = "2000-01-01T00:00:00+00:00"
+        server.write(self.root / "state/completed" / ("b" * 64 + ".json"), previous)
+        with patch.dict(sys.modules, modules), patch.object(server, "records", return_value=[]):
+            with self.assertRaisesRegex(ValueError, "not a build-verified"):
+                server.start("github-124-1", "b" * 64, "a" * 40, "once")
 
     def test_relay_replaces_stale_success_on_transport_error(self):
         previous_cwd = Path.cwd()

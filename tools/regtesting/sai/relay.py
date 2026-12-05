@@ -42,7 +42,7 @@ def main():
             raise ValueError("SAI submission container isolation check failed")
         (destination / "submission-container.json").write_text(json.dumps(inspect, indent=2) + "\n")
         latest = remote("latest")
-        print(f"Latest accepted CP2K image: {latest['source_sha']} ({latest['image_sha256']})", flush=True)
+        print(f"Latest build-verified CP2K image: {latest['source_sha']} ({latest['image_sha256']})", flush=True)
         state = remote("start", run_id, latest["image_sha256"], os.environ["GITHUB_SHA"],
                        "force" if args.force else "once")
         if state.get("skipped"):

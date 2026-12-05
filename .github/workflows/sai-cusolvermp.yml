@@ -3,13 +3,12 @@ name: SAI cuSOLVERMp (4 V100)
 
 on:
   schedule:
-    # The existing SAI build starts daily at 02:23 UTC. Poll for a new accepted
-    # image without guessing its finish time; unchanged images use no GPUs.
+    # Poll for new 16V100 builds and refresh the result each Beijing day.
     - cron: '47 * * * *'
   workflow_dispatch:
     inputs:
       force:
-        description: Retest the latest accepted image even if already tested
+        description: Retest the latest build-verified image even if tested today
         type: boolean
         default: false
   push:
@@ -91,13 +90,13 @@ jobs:
               'Computing resources are provided by [OPEN-SAI](https://www.open-sai.com/?lang=en-US) '
               '(Open Source Supercomputing Center of SAI).\n\n'
               'Four V100 GPUs, four MPI ranks and four OpenMP threads per rank. '
-              'Tests run inside the complete accepted daily CP2K Apptainer image.\n\n'
+              'Tests run inside the complete build-verified CP2K Apptainer image.\n\n'
               '[Latest report](report.txt) · [Detailed results](summary.md) · '
               '[Latest Action](' + os.environ['ACTION_URL'] + ')\n\n'
               'Raw inputs, outputs and provenance are retained in Action artifacts for 90 days '
               'and on SAI. The source commit in the report identifies the tested image.\n\n'
-              'An isolated self-hosted runner on the relay VPS checks hourly for newly published '
-              'development/16V100 images. Each image is tested once unless manually requested. '
+              'An isolated self-hosted runner on the relay VPS checks hourly for new '
+              'development/16V100 builds and refreshes the test each Beijing day. '
               'SAI accepts only the fixed tester commands through a dedicated restricted SSH key.\n')
           PY
           cd reports

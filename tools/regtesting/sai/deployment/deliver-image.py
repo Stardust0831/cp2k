@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Run on the daily producer: deliver accepted images into the tester's home."""
+"""Deliver build-verified 16V100 images for independent regression testing."""
 import argparse
 from datetime import datetime, timezone
 import fcntl
@@ -24,10 +24,10 @@ def deliver(source, destination):
     candidates = []
     for path in (source / "containers/software/cp2k/development").glob("*/16V100/*.json"):
         record = json.loads(path.read_text())
-        if not path.is_symlink() and all(record.get(k) is True for k in ("build_verified", "verified", "published")):
+        if not path.is_symlink() and record.get("build_verified") is True:
             candidates.append((path.with_suffix(".sif").stat().st_mtime_ns, str(path), path))
     if not candidates:
-        raise ValueError("no accepted development/16V100 image")
+        raise ValueError("no build-verified development/16V100 image")
     path = max(candidates)[2]
     original = path.read_bytes()
     record = json.loads(original)
@@ -35,9 +35,11 @@ def deliver(source, destination):
     producer = dict(manifest=str(path), sha256=hashlib.sha256(original).hexdigest(), record=record)
     if target.exists():
         previous = json.loads(target.read_text())
-        if previous.get("producer") != producer:
-            raise ValueError("accepted producer manifest changed: " + str(path))
-        return dict(manifest=str(target), source_sha=record["identity"]["source_sha"], image_sha256=record["sha256"])
+        if previous.get("producer") == producer:
+            return dict(manifest=str(target), source_sha=record["identity"]["source_sha"], image_sha256=record["sha256"])
+        if previous["identity"] != record["identity"] or previous["sha256"] != record["sha256"]:
+            raise ValueError("producer image identity changed: " + str(path))
+        # Scientific acceptance may update the sidecar after the build.
 
     # The sidecar becomes visible only after both the image and source are ready.
     image = path.with_suffix(".sif")
