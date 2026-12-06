@@ -2,19 +2,19 @@
   "accounting": {
     "account": "org-open-sai",
     "allocation": "billing=600,cpu=32,gres/gpu=4,mem=60G,node=1",
-    "elapsed": "00:01:14",
-    "exit_code": "1:0",
-    "job": "3321477",
-    "nodes": "16v100n05",
-    "state": "FAILED",
+    "elapsed": "00:01:10",
+    "exit_code": "0:0",
+    "job": "3322834",
+    "nodes": "16v100n15",
+    "state": "COMPLETED",
     "user": "cp2k-ci"
   },
-  "action_url": "https://github.com/Stardust0831/cp2k/actions/runs/47633242637",
-  "completed_at": "2026-12-06T09:30:03.700771+00:00",
-  "error": "Slurm FAILED, exit 1:0, user cp2k-ci, account org-open-sai",
-  "image_sha256": "5d0aeeec53fdd6c5a5a1f216e222b09a1052ec2ed851a8c9c26a818d15a44b95",
-  "job": "3321477",
-  "run_id": "github-47633242637-1",
+  "action_url": "https://github.com/Stardust0831/cp2k/actions/runs/47646285907",
+  "completed_at": "2026-12-06T11:56:10.430690+00:00",
+  "error": null,
+  "image_sha256": "58f5d4968c4f06428cc3775af492bf77236f72db9b403250ec7b704b2f4d2e10",
+  "job": "3322834",
+  "run_id": "github-47646285907-1",
   "server_version": {
     "controller_sha": "15e28a9c0c089a320848f6181b1faff0c1d63763",
     "files": {
@@ -23,7 +23,7 @@
     },
     "submission_image_sha256": "c29837d34a7efea0aa7ab479878cb10cdfdd75b2a35858e5ab12dbe114682417"
   },
-  "source_sha": "4b1c2b1e140411cde664ee5c1dfcf1045f47b5cd",
-  "status": "FAILED",
+  "source_sha": "9779aba9911da56b3153a90a216e91bcad8fdff0",
+  "status": "OK",
   "terminal": true
 }
