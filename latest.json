@@ -1,29 +1,8 @@
 {
-  "accounting": {
-    "account": "org-open-sai",
-    "allocation": "billing=600,cpu=32,gres/gpu=4,mem=60G,node=1",
-    "elapsed": "00:01:08",
-    "exit_code": "0:0",
-    "job": "3460609",
-    "nodes": "16v100n45",
-    "state": "COMPLETED",
-    "user": "cp2k-ci"
-  },
-  "action_url": "https://github.com/Stardust0831/cp2k/actions/runs/48158479713",
-  "completed_at": "2026-12-08T20:52:52.864148+00:00",
-  "error": null,
-  "image_sha256": "50b9102895d1dc016913bc8a9d7d0a182242569f1316fba6b1be02662b9f7e46",
-  "job": "3460609",
-  "run_id": "github-48158479713-1",
-  "server_version": {
-    "controller_sha": "15e28a9c0c089a320848f6181b1faff0c1d63763",
-    "files": {
-      "entry.py": "ff192dbc970b09cef3e6a88cb6b6126d71a966db834910ceb4adfee8ce7891a1",
-      "server.py": "305bccea6770b61a0f14675421b833061182035c52b411ed1bb594a7d451c08d"
-    },
-    "submission_image_sha256": "c29837d34a7efea0aa7ab479878cb10cdfdd75b2a35858e5ab12dbe114682417"
-  },
-  "source_sha": "6c918de0d1269d97e8a1f2e4aa4fc6ed24944826",
-  "status": "OK",
-  "terminal": true
+  "status": "UNKNOWN",
+  "source_sha": "9bd072bf01dadc93dd8afbcbce563102f8105cfd",
+  "run_id": "github-48412218763-1",
+  "completed_at": "2026-12-09T22:28:27.443586+00:00",
+  "error": "Slurm run github-48412218763-1 is still active; a later Action will resume it",
+  "action_url": "https://github.com/Stardust0831/cp2k/actions/runs/48412218763"
 }
