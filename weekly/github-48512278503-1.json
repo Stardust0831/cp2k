@@ -13,29 +13,29 @@
   "cases": [
     {
       "input": "CsPbI3-500-OT-GPU-grid.inp",
-      "state": "PENDING",
-      "exit_code": "",
-      "elapsed": ""
+      "state": "FAILED",
+      "exit_code": "213:0",
+      "elapsed": "00:00:08"
     },
     {
       "input": "Ag500-Gamma-cuSOLVERMp.inp",
-      "state": "PENDING",
-      "exit_code": "",
-      "elapsed": ""
+      "state": "FAILED",
+      "exit_code": "213:0",
+      "elapsed": "00:00:04"
     },
     {
       "input": "CsPbI3-500-diag-cuSOLVERMp.inp",
-      "state": "PENDING",
-      "exit_code": "",
-      "elapsed": ""
+      "state": "FAILED",
+      "exit_code": "213:0",
+      "elapsed": "00:00:04"
     },
     {
       "input": "Ag192-k222-cuSOLVERMp.inp",
-      "state": "PENDING",
-      "exit_code": "",
-      "elapsed": ""
+      "state": "FAILED",
+      "exit_code": "213:0",
+      "elapsed": "00:00:05"
     }
   ],
-  "terminal": false,
+  "terminal": true,
   "passed": false
 }
