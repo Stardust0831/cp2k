@@ -15,7 +15,7 @@
       PERIODIC XYZ
     &END CELL
     &COORD
-      @INCLUDE CsPbI3-500.coord
+      @INCLUDE ../QS_diag/CsPbI3-500.coord
     &END COORD
     &KIND Cs
       ELEMENT Cs

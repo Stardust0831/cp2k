@@ -6,10 +6,10 @@ smearing at 300 K. All four inputs use a 400 Ry cutoff and a 55 Ry relative cuto
 
 | Input | Brillouin zone sampling | SCF method | CPU reference energy (Ha) |
 | --- | --- | --- | ---: |
-| [Ag500-Gamma.inp](Ag500-Gamma.inp) | Gamma | Diagonalization | -18513.807620374 |
-| [Ag192-k222.inp](Ag192-k222.inp) | 2 × 2 × 2 Monkhorst-Pack | Complex diagonalization | -7109.447244596 |
-| [CsPbI3-500-diag.inp](CsPbI3-500-diag.inp) | Gamma | Diagonalization | -5830.123627476 |
-| [CsPbI3-500-OT.inp](CsPbI3-500-OT.inp) | Gamma | Orbital transformation (OT) | -5830.123624221 |
+| [Ag500-Gamma.inp](QS_diag/Ag500-Gamma.inp) | Gamma | Diagonalization | -18513.807620374 |
+| [Ag192-k222.inp](QS_kp/Ag192-k222.inp) | 2 × 2 × 2 Monkhorst-Pack | Complex diagonalization | -7109.447244596 |
+| [CsPbI3-500-diag.inp](QS_diag/CsPbI3-500-diag.inp) | Gamma | Diagonalization | -5830.123627476 |
+| [CsPbI3-500-OT.inp](QS/CsPbI3-500-OT.inp) | Gamma | Orbital transformation (OT) | -5830.123624221 |
 
 The energies are the final `ENERGY| Total FORCE_EVAL` values from CP2K 2026.2 development runs.
 The three diagonalization cases converged in 10, 10 and 11 SCF steps, respectively. OT took 40
@@ -17,11 +17,12 @@ inner steps across two outer iterations.
 
 ## Running the inputs
 
-Run from this directory so both CsPbI3 inputs can read their shared coordinates. The inputs read
+Run each input from its own directory so the CsPbI3 inputs can read their shared coordinates. The inputs read
 `BASIS_MOLOPT` and `POTENTIAL` from CP2K's data directory. To use the data supplied with the
 source tree and the original parallel layout, run, for example,
 
 ```shell
+cd benchmarks/QS_diag  # from the repository root
 export CP2K_DATA_DIR="$(cd ../../data && pwd)"
 export OMP_NUM_THREADS=4
 mpiexec -n 4 cp2k.psmp -i Ag500-Gamma.inp -o Ag500-Gamma.out
