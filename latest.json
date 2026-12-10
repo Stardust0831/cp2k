@@ -1,8 +1,8 @@
 {
   "status": "UNKNOWN",
-  "source_sha": "9bd072bf01dadc93dd8afbcbce563102f8105cfd",
-  "run_id": "github-48412218763-1",
-  "completed_at": "2026-12-09T22:28:27.443586+00:00",
-  "error": "Slurm run github-48412218763-1 is still active; a later Action will resume it",
-  "action_url": "https://github.com/Stardust0831/cp2k/actions/runs/48412218763"
+  "source_sha": "4bc262f38c50fe8295d95068873ea23b5d6c4f94",
+  "run_id": "github-48519914463-1",
+  "completed_at": "2026-12-10T09:58:28.853413+00:00",
+  "error": "SAI tester: Command '('squeue', '-h', '-j', '3521714', '-o', '%T|%R')' returned non-zero exit status 1.",
+  "action_url": "https://github.com/Stardust0831/cp2k/actions/runs/48519914463"
 }

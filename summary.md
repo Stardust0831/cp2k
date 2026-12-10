@@ -1,1 +1,1 @@
-SAI tester infrastructure error: Slurm run github-48412218763-1 is still active; a later Action will resume it
+SAI tester infrastructure error: SAI tester: Command '('squeue', '-h', '-j', '3521714', '-o', '%T|%R')' returned non-zero exit status 1.

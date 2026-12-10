@@ -1,3 +1,3 @@
-CommitSHA: 9bd072bf01dadc93dd8afbcbce563102f8105cfd
-Summary: Tester infrastructure: Slurm run github-48412218763-1 is still active; a later Action will resume it
+CommitSHA: 4bc262f38c50fe8295d95068873ea23b5d6c4f94
+Summary: Tester infrastructure: SAI tester: Command '('squeue', '-h', '-j', '3521714', '-o', '%T|%R')' returned non-zero exit status 1.
 Status: UNKNOWN
