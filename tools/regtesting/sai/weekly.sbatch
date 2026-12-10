@@ -18,9 +18,10 @@ module use /opt/modules/modulefiles/devtools /opt/modules/modulefiles/apps
 module load apptainer/1.4.4 openmpi/5.0.10-nvhpc26.3-gnu-cuda12-auto
 set -u
 cd "$SLURM_ARRAY_TASK_ID"
+mkdir -p tmp
 args=(apptainer exec --nv --cleanenv --no-home --no-mount bind-paths,home,cwd,tmp,hostfs)
 for path in /usr /lib /lib64 /opt/devtools; do args+=(--bind "$path:$path:ro"); done
-args+=(--bind "$PWD:/bench:rw" --pwd /bench --env "CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES:?}")
+args+=(--bind "$PWD:/bench:rw" --bind "$PWD/tmp:/tmp:rw" --pwd /bench --env "CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES:?}")
 "${args[@]}" "$1" bash --noprofile --norc -ec '
   driver=${LD_LIBRARY_PATH:-}
   source "$1/share/sai/runtime-env.sh"
