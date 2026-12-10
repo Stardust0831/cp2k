@@ -282,6 +282,12 @@ def main(argv):
                     server_version=json.loads((ROOT / "code/version.json").read_text()))
     with (STATE / "gateway.lock").open("a+") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        if argv == ["weekly-latest"]:
+            import weekly
+            return weekly.last()
+        if len(argv) == 2 and argv[0] == "weekly":
+            import weekly
+            return weekly.observe(task_dir(argv[1]).name, latest)
         if argv == ["latest"]:
             return latest()
         if len(argv) == 5 and argv[0] == "start":

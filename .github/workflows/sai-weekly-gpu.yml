@@ -1,0 +1,69 @@
+name: SAI weekly GPU benchmarks
+on:
+  schedule:
+    - cron: '17 1 * * 0' # Sunday 09:17 in Beijing
+    - cron: '27 * * * *' # Collect Slurm results without holding the relay runner
+  workflow_dispatch:
+    inputs:
+      collect_only:
+        description: Collect the existing job
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: sai-weekly-gpu
+  cancel-in-progress: false
+jobs:
+  benchmark:
+    if: github.repository == 'Stardust0831/cp2k' && github.ref == 'refs/heads/master'
+    runs-on: [self-hosted, Linux, X64, sai-cp2k-vps]
+    outputs:
+      result: ${{ steps.collect.outputs.result }}
+    steps:
+      - id: collect
+        env:
+          COLLECT: ${{ inputs.collect_only || github.event.schedule == '27 * * * *' }}
+        run: |
+          cmd=weekly-latest
+          if [[ "$COLLECT" != true ]]; then cmd="weekly github-${GITHUB_RUN_ID}-1"; fi
+          result=$(ssh -F "$SAI_SSH_CONFIG" sai-cp2k-tester "$cmd")
+          printf 'result=%s\n' "$result" >> "$GITHUB_OUTPUT"
+
+  report:
+    needs: benchmark
+    if: fromJSON(needs.benchmark.outputs.result).job
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: sai-cusolvermp-reports
+      - name: Record the benchmark separately from daily regression results
+        env:
+          RESULT: ${{ needs.benchmark.outputs.result }}
+        run: |
+          mkdir -p weekly
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          result = json.loads(os.environ["RESULT"])
+          status = ("passed" if result["passed"] else "failed") if result["terminal"] else "in progress"
+          lines = ["# SAI weekly GPU benchmarks", "", f"Slurm {result['job']} ({status}), 4 V100, 4 MPI ranks x 4 threads.",
+                   "", f"CP2K `{result['source_sha']}`, inputs `{result['input_commit']}`.", "",
+                   "| Input | Slurm | Elapsed | CP2K (s) | Energy (Ha) |", "|---|---|---:|---:|---:|"]
+          for c in result["cases"]:
+              lines.append(f"| {c['input']} | {c['state']} | {c['elapsed']} | {c.get('seconds','')} | {c.get('energy','')} |")
+          report = "\n".join(lines) + "\n"
+          Path("weekly/latest.md").write_text(report)
+          Path("weekly", result["run_id"] + ".json").write_text(json.dumps(result, indent=2) + "\n")
+          Path(os.environ["GITHUB_STEP_SUMMARY"]).write_text(report)
+          PY
+          git add weekly
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Update weekly GPU benchmark results"
+            git pull --rebase origin sai-cusolvermp-reports
+            git push origin HEAD:sai-cusolvermp-reports
+          fi
+          python3 -c 'import json,os; r=json.loads(os.environ["RESULT"]); raise SystemExit(int(r["terminal"] and not r["passed"]))'

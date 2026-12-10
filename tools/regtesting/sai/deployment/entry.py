@@ -13,9 +13,9 @@ APPTAINER = "/opt/devtools/apptainer/1.4.4/bin/apptainer"
 
 def parse_command(command):
     words = shlex.split(command)
-    if words == ["latest"] or words == ["inspect"]:
+    if words in (["latest"], ["inspect"], ["weekly-latest"]):
         return words
-    if len(words) == 2 and words[0] in ("status", "fetch"):
+    if len(words) == 2 and words[0] in ("status", "fetch", "weekly"):
         if re.fullmatch(r"github-[0-9]{1,20}-[0-9]{1,6}", words[1]):
             return words
     if len(words) == 5 and words[0] == "start":
@@ -24,7 +24,7 @@ def parse_command(command):
                 and re.fullmatch(r"[0-9a-f]{40}", words[3])
                 and words[4] in ("once", "force")):
             return words
-    raise ValueError("allowed operations: inspect, latest, start, status, fetch")
+    raise ValueError("allowed operations: inspect, latest, start, status, fetch, weekly")
 
 
 def main():
