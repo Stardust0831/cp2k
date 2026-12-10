@@ -3,9 +3,8 @@
 #SBATCH --partition=16V100
 #SBATCH --qos=rush-gpu
 #SBATCH --nodes=1
-#SBATCH --ntasks=16
-#SBATCH --gpus-per-node=4
-#SBATCH --mem=120G
+#SBATCH --ntasks=32
+#SBATCH --gpus-per-node=8
 #SBATCH --time=20
 #SBATCH --array=0-3%1
 #SBATCH --export=NIL
@@ -29,9 +28,9 @@ args+=(--bind "$PWD:/bench:rw" --pwd /bench --env TMPDIR=/bench/mpi-work --env "
   export LD_LIBRARY_PATH="$LD_LIBRARY_PATH${driver:+:$driver}"
   export CP2K_DATA_DIR="$1/share/cp2k/data" OMP_NUM_THREADS=4 OMP_PLACES=cores OMP_PROC_BIND=close
   input=(*.inp)
-  /usr/bin/time -o mpi.seconds -f %e "$2" -np 4 --mca plm isolated --mca ras ^slurm --host localhost:16 \
-    --map-by ppr:4:node:pe=4 --bind-to core bash -ec '\''IFS=, read -ra devices <<< "$CUDA_VISIBLE_DEVICES"
-      [[ ${#devices[@]} -eq 4 ]]
+  /usr/bin/time -o mpi.seconds -f %e "$2" -np 8 --mca plm isolated --mca ras ^slurm --host localhost:32 \
+    --map-by ppr:8:node:pe=4 --bind-to core bash -ec '\''IFS=, read -ra devices <<< "$CUDA_VISIBLE_DEVICES"
+      [[ ${#devices[@]} -eq 8 ]]
       export CUDA_VISIBLE_DEVICES="${devices[$OMPI_COMM_WORLD_LOCAL_RANK]}"
       exec "$@"'\'' rank "$1/bin/cp2k.psmp" -i "${input[0]}" -o output.log
 ' bash "$2" "$(command -v mpirun)"

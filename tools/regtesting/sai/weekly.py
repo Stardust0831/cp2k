@@ -33,7 +33,7 @@ def observe(run_id, latest):
             case.mkdir(exist_ok=True)
             shutil.copyfile(source, case / source.name)
         shutil.copyfile(ROOT / "code/weekly.sbatch", task / "weekly.sbatch")
-        record = dict(run_id=run_id, inputs=[p.name for p in inputs], input_commit=(bundle / "revision").read_text().strip(),
+        record = dict(run_id=run_id, gpus=8, inputs=[p.name for p in inputs], input_commit=(bundle / "revision").read_text().strip(),
                       source_sha=image["source_sha"], image_sha256=image["image_sha256"])
         write(request, record)
         job = subprocess.check_output([
