@@ -52,9 +52,10 @@ jobs:
           status = ("passed" if result["passed"] else "failed") if result["terminal"] else "in progress"
           lines = ["# SAI weekly GPU benchmarks", "", f"Slurm {result['job']} ({status}), 4 V100, 4 MPI ranks x 4 threads.",
                    "", f"CP2K `{result['source_sha']}`, inputs `{result['input_commit']}`.", "",
-                   "| Input | Slurm | Elapsed | CP2K (s) | Energy (Ha) |", "|---|---|---:|---:|---:|"]
+                   "| Input | Slurm | Elapsed | Apptainer exec (s) | MPI inside SIF (s) | CP2K (s) | Energy (Ha) |",
+                   "|---|---|---:|---:|---:|---:|---:|"]
           for c in result["cases"]:
-              lines.append(f"| {c['input']} | {c['state']} | {c['elapsed']} | {c.get('seconds','')} | {c.get('energy','')} |")
+              lines.append(f"| {c['input']} | {c['state']} | {c['elapsed']} | {c.get('sif_seconds','')} | {c.get('mpi_seconds','')} | {c.get('seconds','')} | {c.get('energy','')} |")
           report = "\n".join(lines) + "\n"
           Path("weekly/latest.md").write_text(report)
           Path("weekly", result["run_id"] + ".json").write_text(json.dumps(result, indent=2) + "\n")
