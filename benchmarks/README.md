@@ -29,7 +29,6 @@ Benchmarks currently available:
 
 - [Fayalite-FIST](Fayalite-FIST)
 - [QS](QS)
-- [Quickstep Ag and CsPbI3 inputs and reference energies](Ag-CsPbI3.md)
 - [QS_DM_LS](QS_DM_LS)
 - [QS_HFX](QS_HFX)
 - [QS_diag](QS_diag)
