@@ -1,8 +1,8 @@
 {
   "status": "UNKNOWN",
   "source_sha": "fb244b0747067391049c8a902865697b41fe3ecc",
-  "run_id": "github-48708861054-1",
-  "completed_at": "2026-12-11T03:51:40.142643+00:00",
+  "run_id": "github-48878912274-1",
+  "completed_at": "2026-12-11T21:25:17.972761+00:00",
   "error": "SAI tester: Command '('squeue', '-h', '-j', '3521714', '-o', '%T|%R')' returned non-zero exit status 1.",
-  "action_url": "https://github.com/Stardust0831/cp2k/actions/runs/48708861054"
+  "action_url": "https://github.com/Stardust0831/cp2k/actions/runs/48878912274"
 }
