@@ -1,8 +1,30 @@
 {
-  "status": "UNKNOWN",
+  "accounting": {
+    "account": "org-open-sai",
+    "allocation": "billing=600,cpu=32,gres/gpu=4,mem=60G,node=1",
+    "elapsed": "00:01:08",
+    "exit_code": "0:0",
+    "job": "3586101",
+    "nodes": "16v100n58",
+    "state": "COMPLETED",
+    "user": "cp2k-ci"
+  },
+  "action_url": "https://github.com/Stardust0831/cp2k/actions/runs/48953940523",
+  "completed_at": "2026-12-12T08:47:08.552142+00:00",
+  "error": null,
+  "image_sha256": "0e7cead6ad9795c5def531f7a821d95e02ff95c9cc21a6d896bb435f74cbab88",
+  "job": "3586101",
+  "run_id": "github-48953940523-1",
+  "server_version": {
+    "controller_sha": "15e28a9c0c089a320848f6181b1faff0c1d63763",
+    "files": {
+      "entry.py": "b2191c487e14d8ab6bfebbd4c68a07cb9e8125045f507bbaa62e108a34cda5cb",
+      "server.py": "d7169f247b241d577158de1735e5e4303364053c116443c1f6f95bfa6191a584"
+    },
+    "gateway_sha": "654d06df6a37582259e712d62b9a728fa86afc26",
+    "submission_image_sha256": "c29837d34a7efea0aa7ab479878cb10cdfdd75b2a35858e5ab12dbe114682417"
+  },
   "source_sha": "fb244b0747067391049c8a902865697b41fe3ecc",
-  "run_id": "github-48878912274-1",
-  "completed_at": "2026-12-11T21:25:17.972761+00:00",
-  "error": "SAI tester: Command '('squeue', '-h', '-j', '3521714', '-o', '%T|%R')' returned non-zero exit status 1.",
-  "action_url": "https://github.com/Stardust0831/cp2k/actions/runs/48878912274"
+  "status": "OK",
+  "terminal": true
 }
