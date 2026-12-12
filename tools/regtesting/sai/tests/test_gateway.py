@@ -54,7 +54,7 @@ class GatewayTests(unittest.TestCase):
     def test_lost_submit_response_recovers_only_matching_held_job(self):
         (self.task / "submission.started").touch()
         replies = ["987|other-job|github-123-1\n456|cp2k-cusolvermp-github-123-1|github-123-1",
-                   "PENDING|JobHeldUser"]
+                   "456|PENDING|JobHeldUser"]
         with patch.object(server, "capture", side_effect=replies) as capture, patch.object(server.subprocess, "run") as run:
             result = server.describe(self.task)
         self.assertEqual(capture.call_args_list[0].args, ("squeue", "-h", "-u", "cp2k-ci", "-o", "%i|%j|%k"))
@@ -72,10 +72,27 @@ class GatewayTests(unittest.TestCase):
     def test_later_manual_hold_is_not_released(self):
         (self.task / "job.id").write_text("456\n")
         (self.task / "job.released").write_text("456\n")
-        with patch.object(server, "capture", return_value="PENDING|JobHeldUser"), patch.object(server, "release") as release:
+        with patch.object(server, "capture", return_value="456|PENDING|JobHeldUser"), patch.object(server, "release") as release:
             result = server.describe(self.task)
         self.assertFalse(result["terminal"])
         release.assert_not_called()
+
+    def test_departed_job_uses_exact_accounting_and_work_directory(self):
+        (self.task / "job.id").write_text("456\n")
+        row = f"456|COMPLETED|0:0|00:01|node|cp2k-ci|org-open-sai|gpu=4|{self.task}"
+        for queue in ("", "4567|RUNNING|node"):
+            with patch.object(server, "capture", side_effect=[queue, row]) as query, patch.object(server, "finalize") as finish:
+                server.describe(self.task)
+            self.assertEqual(query.call_args_list[0].args, ("squeue", "-h", "-u", "cp2k-ci", "-o", "%i|%T|%R"))
+            self.assertEqual(finish.call_args.args[2]["job"], "456")
+        with patch.object(server, "capture", side_effect=["", row + "-other"]), self.assertRaisesRegex(ValueError, "directory"):
+            server.describe(self.task)
+
+    def test_scheduler_query_errors_propagate(self):
+        (self.task / "job.id").write_text("456\n")
+        error = server.subprocess.CalledProcessError(1, ["squeue"])
+        with patch.object(server, "capture", side_effect=error), self.assertRaises(server.subprocess.CalledProcessError):
+            server.describe(self.task)
 
     def test_slurm_failure_cannot_publish_success(self):
         def report(task, request, error):

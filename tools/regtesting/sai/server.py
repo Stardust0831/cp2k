@@ -95,19 +95,20 @@ def describe(task):
     if request.get("job") != job:
         request["job"] = job
         write(task / "request.json", request)
-    queued = capture("squeue", "-h", "-j", job, "-o", "%T|%R")
+    queue = capture("squeue", "-h", "-u", SAI_USER, "-o", "%i|%T|%R")
+    queued = next((row.split("|", 1)[1] for row in queue.splitlines() if row.startswith(job + "|")), "")
     if queued:
         if queued == "PENDING|JobHeldUser" and not (task / "job.released").exists():
             release(task, job)
             return dict(record, job=job, state="RELEASED", terminal=False)
         return dict(record, job=job, state=queued.split("|", 1)[0], detail=queued, terminal=False)
     rows = capture("sacct", "-X", "-nP", "-j", job, "-o",
-                   "JobIDRaw,State,ExitCode,Elapsed,NodeList,User,Account,AllocTRES")
+                   "JobIDRaw,State,ExitCode,Elapsed,NodeList,User,Account,AllocTRES,WorkDir")
     rows = [line.split("|") for line in rows.splitlines() if line.split("|")[0] == job]
     if not rows or rows[0][1] in ACTIVE:
         return dict(record, job=job, state="ACCOUNTING_PENDING", terminal=False)
-    if len(rows) != 1:
-        raise ValueError("ambiguous Slurm accounting")
+    if len(rows) != 1 or len(rows[0]) != 9 or rows[0][-1] != str(task):
+        raise ValueError("ambiguous Slurm accounting or work directory mismatch")
     accounting = dict(zip(("job", "state", "exit_code", "elapsed", "nodes", "user", "account", "allocation"), rows[0]))
     write(task / "results/accounting.json", accounting)
     return finalize(task, request, accounting)
