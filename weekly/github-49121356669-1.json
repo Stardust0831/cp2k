@@ -14,29 +14,45 @@
   "cases": [
     {
       "input": "CsPbI3-500-OT-GPU-grid.inp",
-      "state": "PENDING",
-      "exit_code": "",
-      "elapsed": ""
+      "state": "COMPLETED",
+      "exit_code": "0:0",
+      "elapsed": "00:04:44",
+      "energy": -5830.123542988958,
+      "seconds": 274.226,
+      "sif_seconds": 279.79,
+      "mpi_seconds": 279.15
     },
     {
       "input": "Ag500-Gamma-cuSOLVERMp.inp",
-      "state": "PENDING",
-      "exit_code": "",
-      "elapsed": ""
+      "state": "COMPLETED",
+      "exit_code": "0:0",
+      "elapsed": "00:02:08",
+      "energy": -18513.807020303706,
+      "seconds": 118.464,
+      "sif_seconds": 123.88,
+      "mpi_seconds": 123.48
     },
     {
       "input": "CsPbI3-500-diag-cuSOLVERMp.inp",
-      "state": "PENDING",
-      "exit_code": "",
-      "elapsed": ""
+      "state": "COMPLETED",
+      "exit_code": "0:0",
+      "elapsed": "00:01:47",
+      "energy": -5830.123548103599,
+      "seconds": 98.811,
+      "sif_seconds": 103.9,
+      "mpi_seconds": 103.77
     },
     {
       "input": "Ag192-k222-cuSOLVERMp.inp",
-      "state": "PENDING",
-      "exit_code": "",
-      "elapsed": ""
+      "state": "COMPLETED",
+      "exit_code": "0:0",
+      "elapsed": "00:02:04",
+      "energy": -7109.447000627277,
+      "seconds": 116.655,
+      "sif_seconds": 121.82,
+      "mpi_seconds": 121.71
     }
   ],
-  "terminal": false,
-  "passed": false
+  "terminal": true,
+  "passed": true
 }
