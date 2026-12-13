@@ -4,17 +4,17 @@
     "allocation": "billing=600,cpu=32,gres/gpu=4,mem=60G,node=1",
     "elapsed": "00:01:10",
     "exit_code": "0:0",
-    "job": "3595912",
-    "nodes": "16v100n14",
+    "job": "3610960",
+    "nodes": "16v100n33",
     "state": "COMPLETED",
     "user": "cp2k-ci"
   },
-  "action_url": "https://github.com/Stardust0831/cp2k/actions/runs/49060765377",
-  "completed_at": "2026-12-13T03:19:25.734757+00:00",
+  "action_url": "https://github.com/Stardust0831/cp2k/actions/runs/49146847400",
+  "completed_at": "2026-12-13T18:28:41.251531+00:00",
   "error": null,
   "image_sha256": "f99cdef5f2855de0b53d9a27d3e3e3d28bfae1ab5c63e999f4aa22e7f24a6eb3",
-  "job": "3595912",
-  "run_id": "github-49060765377-1",
+  "job": "3610960",
+  "run_id": "github-49146847400-1",
   "server_version": {
     "controller_sha": "15e28a9c0c089a320848f6181b1faff0c1d63763",
     "files": {
