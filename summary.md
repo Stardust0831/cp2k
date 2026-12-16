@@ -2,11 +2,11 @@
 
 Status: **OK**
 
-CP2K: `27581a25b7d133ea1baff30198d9c39b852d2186`
+CP2K: `958b83aff835f7892e79784df21cf7b49c7d932f`
 
 Full daily SIF; 4 MPI ranks × 4 OpenMP threads; no explicit memory request.
 
-Slurm `3650118`: COMPLETED, 00:01:14, `16v100n11`.
+Slurm `3678585`: COMPLETED, 00:01:09, `16v100n13`.
 
 9/9 cases passed; 8 numerical checks; 6 cuSOLVERMp execution paths verified.
 
@@ -22,6 +22,6 @@ Slurm `3650118`: COMPLETED, 00:01:14, `16v100n11`.
 | `QS/regtest-elpa-qr/si128-elpa.inp` | `cp_fm_diag_cusolver` |
 | `QS/regtest-elpa-qr/si128-elpa-qr.inp` | `cp_fm_diag_cusolver` |
 
-[Action](https://github.com/Stardust0831/cp2k/actions/runs/49444277080)
+[Action](https://github.com/Stardust0831/cp2k/actions/runs/49693663394)
 
 Raw artifacts include original/adapted inputs, outputs, backend timers, GPU/rank mapping, image and source identity, and final Slurm accounting.
