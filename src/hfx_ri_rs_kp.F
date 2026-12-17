@@ -130,7 +130,7 @@ MODULE hfx_ri_rs_kp
         exchange_singular_correction_virial, forces_stress_from_ao_values, &
         forces_stress_from_fit_coefficients, forces_stress_from_metric_and_coulomb, &
         full_k_mesh_of_scf, grid_and_auto_ri_from_first_geometry, image_weights_of_ll, &
-        library_bytes, ll_fft_and_coulomb_matrices, ll_images_at_k_points, &
+        library_bytes, ll_batch_cols, ll_fft_and_coulomb_matrices, ll_images_at_k_points, &
         mesh_points_in_exchange_order, metric_and_coulomb_adjoints, min_screening_exponent, &
         read_ri_rs_input, real_bytes, ri_2c_integrals_of_all_cells, ri_matrix_of_q_type, &
         ri_rs_first_geometry_type, ri_rs_kp_create, ri_rs_set_basis_and_parallel_environment, &
@@ -1260,10 +1260,18 @@ CONTAINS
             weights(n, ik) = eigenvalues(i, ik)
             IF (n /= i) vectors(:, n, ik) = vectors(:, i, ik)
          END DO
-         t = 1
-!$       t = omp_get_thread_num() + 1
-         IF (n > 0) CALL ri_rs_hfx%ri_rs_kp%gemm%worker(t)%gemm('N', 'N', n_grid, n, n_ao, z_one, &
-                                ri_rs_hfx%ao_on_grid(:, :, ik), n_grid, vectors(:, :, ik), n_ao, z_zero, orbitals(:, :, ik), n_grid)
+         IF (n == 0) CYCLE
+         ! Keep the projection on the host when the compacted coefficients fit in one grid panel.
+         IF (INT(n_ao, int_8)*n <= INT(n_grid, int_8)*ll_batch_cols) THEN
+            CALL zgemm('N', 'N', n_grid, n, n_ao, z_one, ri_rs_hfx%ao_on_grid(:, :, ik), n_grid, &
+                       vectors(:, :, ik), n_ao, z_zero, orbitals(:, :, ik), n_grid)
+         ELSE
+            t = 1
+!$          t = omp_get_thread_num() + 1
+            CALL ri_rs_hfx%ri_rs_kp%gemm%worker(t)%gemm('N', 'N', n_grid, n, n_ao, z_one, &
+                                                        ri_rs_hfx%ao_on_grid(:, :, ik), n_grid, vectors(:, :, ik), n_ao, &
+                                                        z_zero, orbitals(:, :, ik), n_grid)
+         END IF
       END DO
       !$OMP END PARALLEL DO
       CALL timestop(handle)
