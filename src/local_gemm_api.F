@@ -36,7 +36,7 @@ MODULE local_gemm_api
    CHARACTER(LEN=*), PARAMETER, PRIVATE :: moduleN = 'local_gemm_api'
 
    PUBLIC :: local_gemm_ctxt_type, local_gemm_pool_type, &
-             local_gemm_set_library
+             local_gemm_set_library, local_gemm_uses_spla
 
    INTEGER, PARAMETER, PUBLIC :: &
       LOCAL_GEMM_PU_HOST = 0, &
@@ -67,6 +67,18 @@ MODULE local_gemm_api
    END TYPE
 
 CONTAINS
+
+! **************************************************************************************************
+!> \brief Whether the user selected a GPU-capable local GEMM backend.
+!> \return True for an enabled SPLA backend.
+! **************************************************************************************************
+   LOGICAL FUNCTION local_gemm_uses_spla()
+#if defined(__SPLA) && defined(__OFFLOAD_GEMM)
+      local_gemm_uses_spla = do_dgemm == do_dgemm_spla
+#else
+      local_gemm_uses_spla = .FALSE.
+#endif
+   END FUNCTION local_gemm_uses_spla
 
 ! **************************************************************************************************
 !> \brief Prepare GPU-capable contexts before entering an OpenMP region.

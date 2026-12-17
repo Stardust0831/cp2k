@@ -10,6 +10,9 @@
 !> \author Jan Wilhelm (with help of ChatGPT, GPT-6 Sol and GPT-6 Astra)
 ! **************************************************************************************************
 MODULE ri_rs_kp_compute_Z_lP
+   USE ISO_C_BINDING,                   ONLY: C_ASSOCIATED,&
+                                              C_NULL_PTR,&
+                                              C_PTR
    USE input_constants,                 ONLY: do_potential_short,&
                                               rskp_backend_gemm
    USE kinds,                           ONLY: dp,&
@@ -46,6 +49,54 @@ MODULE ri_rs_kp_compute_Z_lP
    END TYPE ao_cell_type
 
    PUBLIC :: compute_Z_lP_q, solve_adjoint_Z_lP_q
+
+#if defined(__OFFLOAD_CUDA) && defined(__SPLA) && defined(__OFFLOAD_GEMM)
+   INTERFACE
+      SUBROUTINE ri_rs_dllp_uuid(uuid) BIND(C)
+         USE ISO_C_BINDING, ONLY: C_INT
+         INTEGER(C_INT), INTENT(OUT)                        :: uuid(4)
+
+      END SUBROUTINE
+      FUNCTION ri_rs_dllp_create(m, n, k, images, count, peers) RESULT(ctx) BIND(C)
+         USE ISO_C_BINDING, ONLY: C_INT, C_PTR
+         INTEGER(C_INT), VALUE                              :: m, n, k, images, count, peers
+         TYPE(C_PTR)                                        :: ctx
+
+      END FUNCTION
+      SUBROUTINE ri_rs_dllp_upload(ctx, i, a) BIND(C)
+         USE ISO_C_BINDING, ONLY: C_DOUBLE, C_INT, C_PTR
+         TYPE(C_PTR), VALUE                                 :: ctx
+         INTEGER(C_INT), VALUE                              :: i
+         REAL(C_DOUBLE), INTENT(IN)                         :: a(*)
+
+      END SUBROUTINE
+      SUBROUTINE ri_rs_dllp_panel(ctx, j, n, b) BIND(C)
+         USE ISO_C_BINDING, ONLY: C_DOUBLE, C_INT, C_PTR
+         TYPE(C_PTR), VALUE                                 :: ctx
+         INTEGER(C_INT), VALUE                              :: j, n
+         REAL(C_DOUBLE), INTENT(IN)                         :: b(*)
+
+      END SUBROUTINE
+      SUBROUTINE ri_rs_dllp_add(ctx, i, n, block) BIND(C)
+         USE ISO_C_BINDING, ONLY: C_INT, C_PTR
+         TYPE(C_PTR), VALUE                                 :: ctx
+         INTEGER(C_INT), VALUE                              :: i, n, block
+
+      END SUBROUTINE
+      SUBROUTINE ri_rs_dllp_download(ctx, n, c) BIND(C)
+         USE ISO_C_BINDING, ONLY: C_DOUBLE, C_INT, C_PTR
+         TYPE(C_PTR), VALUE                                 :: ctx
+         INTEGER(C_INT), VALUE                              :: n
+         REAL(C_DOUBLE), INTENT(OUT)                        :: c(*)
+
+      END SUBROUTINE
+      SUBROUTINE ri_rs_dllp_destroy(ctx) BIND(C)
+         USE ISO_C_BINDING, ONLY: C_PTR
+         TYPE(C_PTR), VALUE                                 :: ctx
+
+      END SUBROUTINE
+   END INTERFACE
+#endif
 
 CONTAINS
 
@@ -517,6 +568,10 @@ CONTAINS
 !> \param D_gamma Unsigned sum for the Γ-point solve when using mesh blocks.
 ! **************************************************************************************************
    SUBROUTINE compute_D_llp(ri_rs_kp, grid_points, cell_to_index, active_cells, slot, D_llp_R, D_gamma)
+#if defined(__OFFLOAD_CUDA) && defined(__SPLA) && defined(__OFFLOAD_GEMM)
+      USE local_gemm_api, ONLY: local_gemm_uses_spla
+#endif
+
       TYPE(ri_rs_kp_type), POINTER                       :: ri_rs_kp
       REAL(dp), INTENT(IN)                               :: grid_points(:, :)
       INTEGER, ALLOCATABLE, INTENT(IN)                   :: cell_to_index(:, :, :)
@@ -536,8 +591,29 @@ CONTAINS
       REAL(dp), ALLOCATABLE                              :: phi(:, :)
       REAL(dp), ALLOCATABLE, TARGET                      :: work(:, :, :)
       REAL(dp), CONTIGUOUS, POINTER                      :: blocks(:, :, :)
+      TYPE(C_PTR)                                        :: device
+#if defined(__OFFLOAD_CUDA) && defined(__SPLA) && defined(__OFFLOAD_GEMM)
+      INTEGER                                            :: peers, uuid(4)
+      INTEGER, ALLOCATABLE                               :: uuids(:, :)
+#endif
 
       CALL timeset(routineN, handle)
+#if defined(__OFFLOAD_CUDA) && defined(__SPLA) && defined(__OFFLOAD_GEMM)
+      ! Include ranks without local rows in the collective. Local ordinals can
+      ! differ on processes that share the same physical device.
+      peers = 0
+      IF (local_gemm_uses_spla()) THEN
+         CALL ri_rs_dllp_uuid(uuid)
+         ALLOCATE (uuids(4, ri_rs_kp%ri_rs%para_env%num_pe))
+         CALL ri_rs_kp%ri_rs%para_env%allgather(uuid, uuids)
+         IF (ANY(uuid /= 0)) THEN
+            DO i = 1, SIZE(uuids, 2)
+               IF (ALL(uuids(:, i) == uuid)) peers = peers + 1
+            END DO
+         END IF
+         DEALLOCATE (uuids)
+      END IF
+#endif
       n_rows = SIZE(D_llp_R, 1)
       IF (n_rows == 0) THEN
          CALL timestop(handle)
@@ -552,6 +628,21 @@ CONTAINS
          width = INT(MAX(1_int_8, MIN(INT(n_grid, int_8), block_elements/(INT(n_rows, int_8)*SIZE(slot)))))
          D_llp_R = 0.0_dp
       END IF
+      device = C_NULL_PTR
+#if defined(__OFFLOAD_CUDA) && defined(__SPLA) && defined(__OFFLOAD_GEMM)
+      IF (local_gemm_uses_spla()) THEN
+         device = ri_rs_dllp_create(n_rows, width, ri_rs_kp%n_ao, n_active, SIZE(slot), peers)
+         IF (ri_rs_kp%ri_rs%unit_nr > 0) THEN
+            WRITE (ri_rs_kp%ri_rs%unit_nr, '(T2,A,A,A,I0)') "RI-RS D_llp local backend: ", &
+               MERGE("resident CUDA", "BLAS fallback", C_ASSOCIATED(device)), ", ranks on device: ", peers
+         END IF
+         IF (C_ASSOCIATED(device)) THEN
+            DO i = 1, n_active
+               CALL ri_rs_dllp_upload(device, i, active_cells(i)%phi_local)
+            END DO
+         END IF
+      END IF
+#endif
       progress_start = m_walltime()
       next_progress = 1
       n_done = 0_int_8
@@ -564,7 +655,7 @@ CONTAINS
          ELSE
             blocks => D_llp_R
          END IF
-         blocks = 0.0_dp
+         IF (.NOT. C_ASSOCIATED(device)) blocks = 0.0_dp
          ALLOCATE (phi(last - first + 1, ri_rs_kp%n_ao))
          DO j = 1, n_active
             j_R = active_cells(j)%index
@@ -573,8 +664,12 @@ CONTAINS
             ELSE
                CALL ao_image_values_on_grid(ri_rs_kp, grid_points(:, first:last), j_R, phi)
             END IF
+#if defined(__OFFLOAD_CUDA) && defined(__SPLA) && defined(__OFFLOAD_GEMM)
+            IF (C_ASSOCIATED(device)) CALL ri_rs_dllp_panel(device, j, SIZE(phi, 1), phi)
+#endif
             ! At fixed j each i contributes to a distinct translation. Keep the sum over j in order.
-            !$OMP PARALLEL DO DEFAULT(NONE) SCHEDULE(DYNAMIC, 4) &
+            !$OMP PARALLEL DO DEFAULT(NONE) SCHEDULE(DYNAMIC, 4) IF(.NOT. C_ASSOCIATED(device)) &
+            !$OMP SHARED(device) &
             !$OMP SHARED(ri_rs_kp, active_cells, n_active, j_R, cell_to_index, n_rows, phi, blocks) &
             !$OMP PRIVATE(i_R, cell_A, i_A) REDUCTION(+:n_done)
             DO i = 1, n_active
@@ -582,8 +677,16 @@ CONTAINS
                cell_A = ri_rs_kp%ao_image_cells(:, i_R) - ri_rs_kp%ao_image_cells(:, j_R)
                i_A = cell_to_index(cell_A(1), cell_A(2), cell_A(3))
                IF (i_A < 0) CYCLE
-               CALL dgemm('N', 'T', n_rows, SIZE(phi, 1), ri_rs_kp%n_ao, 1.0_dp, active_cells(i)%phi_local, n_rows, &
-                          phi, SIZE(phi, 1), 1.0_dp, blocks(:, :, i_A), n_rows)
+#if defined(__OFFLOAD_CUDA) && defined(__SPLA) && defined(__OFFLOAD_GEMM)
+               IF (C_ASSOCIATED(device)) THEN
+                  CALL ri_rs_dllp_add(device, i, SIZE(phi, 1), i_A)
+               ELSE
+#endif
+                  CALL dgemm('N', 'T', n_rows, SIZE(phi, 1), ri_rs_kp%n_ao, 1.0_dp, active_cells(i)%phi_local, n_rows, &
+                             phi, SIZE(phi, 1), 1.0_dp, blocks(:, :, i_A), n_rows)
+#if defined(__OFFLOAD_CUDA) && defined(__SPLA) && defined(__OFFLOAD_GEMM)
+               END IF
+#endif
                n_done = n_done + 1
             END DO
             !$OMP END PARALLEL DO
@@ -591,6 +694,9 @@ CONTAINS
                                       n_done, n_total, next_progress, progress_start)
          END DO
          DEALLOCATE (phi)
+#if defined(__OFFLOAD_CUDA) && defined(__SPLA) && defined(__OFFLOAD_GEMM)
+         IF (C_ASSOCIATED(device)) CALL ri_rs_dllp_download(device, last - first + 1, blocks)
+#endif
          DO i_A = 1, SIZE(slot)
             weight = MERGE(1.0_dp, 2.0_dp, i_A == cell_to_index(0, 0, 0))
             blocks(:, :, i_A) = weight*(blocks(:, :, i_A)**2)
@@ -601,6 +707,9 @@ CONTAINS
          END DO
          IF (ALLOCATED(work)) DEALLOCATE (work)
       END DO
+#if defined(__OFFLOAD_CUDA) && defined(__SPLA) && defined(__OFFLOAD_GEMM)
+      IF (C_ASSOCIATED(device)) CALL ri_rs_dllp_destroy(device)
+#endif
       CALL timestop(handle)
    END SUBROUTINE compute_D_llp
 
