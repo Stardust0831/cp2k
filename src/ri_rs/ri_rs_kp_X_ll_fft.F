@@ -12,35 +12,40 @@
 !> \author Jan Wilhelm
 ! **************************************************************************************************
 MODULE ri_rs_kp_X_ll_fft
-   USE cp_log_handling,                 ONLY: cp_logger_get_default_io_unit
-   USE fft_tools,                       ONLY: BWFFT,&
-                                              fft_allocate,&
-                                              fft_deallocate
-   USE kinds,                           ONLY: dp,&
-                                              int_1,&
-                                              int_1_size,&
-                                              int_8
-   USE kpoint_lattice_fft,              ONLY: &
-        fft_profile_enabled, k_grid_to_cell_execute, k_grid_to_cell_panel_width, &
-        k_grid_to_cell_prepare, k_grid_to_cell_release, k_grid_to_cell_work_type, &
-        lattice_fft_execute_pair_major, lattice_fft_profile_type, lattice_fft_real_sink_type
-   USE kpoint_types,                    ONLY: kpoint_type
-   USE local_gemm_api,                  ONLY: local_gemm_ctxt_type
-   USE machine,                         ONLY: m_walltime
-   USE mathconstants,                   ONLY: twopi,&
-                                              z_one,&
-                                              z_zero
-   USE message_passing,                 ONLY: mp_para_env_type
-   USE ri_rs_kp_setup,                  ONLY: local_index_of_q_points_of_rank
-   USE ri_rs_kp_types,                  ONLY: X_ll_fft_batch_type,&
-                                              X_ll_fft_type,&
-                                              ll_segment_type,&
-                                              ri_matrix_of_q_type,&
-                                              ri_rs_kp_type
-   USE ri_rs_memory_budget,             ONLY: bytes_per_GB,&
-                                              complex_bytes
-   USE ri_rs_types,                     ONLY: ri_rs_env,&
-                                              rows_of_rank
+   USE cp_log_handling, ONLY: cp_logger_get_default_io_unit
+   USE fft_tools, ONLY: BWFFT, &
+                        fft_allocate, &
+                        fft_deallocate
+#if defined(__OFFLOAD_CUDA) && defined(__SPLA) && defined(__OFFLOAD_GEMM)
+   USE ISO_C_BINDING, ONLY: c_associated, c_double_complex, c_int, c_null_ptr, c_ptr
+   USE local_gemm_api, ONLY: local_gemm_uses_spla
+   USE message_passing, ONLY: mp_comm_split_type_shared, mp_comm_type
+#endif
+   USE kinds, ONLY: dp, &
+                    int_1, &
+                    int_1_size, &
+                    int_8
+   USE kpoint_lattice_fft, ONLY: &
+      fft_profile_enabled, k_grid_to_cell_execute, k_grid_to_cell_panel_width, &
+      k_grid_to_cell_prepare, k_grid_to_cell_release, k_grid_to_cell_work_type, &
+      lattice_fft_execute_pair_major, lattice_fft_profile_type, lattice_fft_real_sink_type
+   USE kpoint_types, ONLY: kpoint_type
+   USE local_gemm_api, ONLY: local_gemm_ctxt_type
+   USE machine, ONLY: m_walltime
+   USE mathconstants, ONLY: twopi, &
+                            z_one, &
+                            z_zero
+   USE message_passing, ONLY: mp_para_env_type
+   USE ri_rs_kp_setup, ONLY: local_index_of_q_points_of_rank
+   USE ri_rs_kp_types, ONLY: X_ll_fft_batch_type, &
+                             X_ll_fft_type, &
+                             ll_segment_type, &
+                             ri_matrix_of_q_type, &
+                             ri_rs_kp_type
+   USE ri_rs_memory_budget, ONLY: bytes_per_GB, &
+                                  complex_bytes
+   USE ri_rs_types, ONLY: ri_rs_env, &
+                          rows_of_rank
 
 !$ USE omp_lib, ONLY: omp_get_max_threads, omp_get_thread_num
 #include "../base/base_uses.f90"
@@ -66,6 +71,33 @@ MODULE ri_rs_kp_X_ll_fft
    INTEGER, PARAMETER, PUBLIC :: ll_batch_cols = 32
    ! (r_l, r_l') per thread batch of the image sums of ll_images_at_k_points
    INTEGER, PARAMETER, PUBLIC :: ll_images_batch = 256
+
+#if defined(__OFFLOAD_CUDA) && defined(__SPLA) && defined(__OFFLOAD_GEMM)
+   INTERFACE
+      FUNCTION cp2k_ll_device() RESULT(id) BIND(C)
+         IMPORT :: c_int
+         INTEGER(c_int) :: id
+      END FUNCTION
+      FUNCTION cp2k_ll_create(grid, n, sharing, count, width) RESULT(ctx) BIND(C)
+         IMPORT :: c_int, c_ptr
+         INTEGER(c_int), VALUE :: grid, n, sharing
+         INTEGER(c_int), INTENT(INOUT) :: count, width
+         TYPE(c_ptr) :: ctx
+      END FUNCTION
+      SUBROUTINE cp2k_ll_apply(ctx, idx, grid, n, offset, cols, first, last, y, out, panel) BIND(C)
+         IMPORT :: c_int, c_ptr, c_double_complex
+         TYPE(c_ptr), VALUE :: ctx
+         INTEGER(c_int), VALUE :: idx, grid, n, offset, cols, first, last
+         COMPLEX(c_double_complex), INTENT(IN) :: y(*), panel(*)
+         COMPLEX(c_double_complex), INTENT(INOUT) :: out(*)
+      END SUBROUTINE
+      SUBROUTINE cp2k_ll_destroy(ctx, count) BIND(C)
+         IMPORT :: c_int, c_ptr
+         TYPE(c_ptr), VALUE :: ctx
+         INTEGER(c_int), VALUE :: count
+      END SUBROUTINE
+   END INTERFACE
+#endif
 
    TYPE, EXTENDS(lattice_fft_real_sink_type) :: ll_extraction_type
       LOGICAL :: product = .FALSE.
@@ -1305,8 +1337,16 @@ CONTAINS
 
       CHARACTER(LEN=*), PARAMETER :: routineN = 'add_ll_matrices_times_vectors'
 
-      COMPLEX(KIND=dp), ALLOCATABLE                      :: ll_columns(:, :, :), received(:), &
-                                                            work(:, :, :)
+      COMPLEX(KIND=dp), ALLOCATABLE, TARGET              :: ll_columns(:, :, :)
+      COMPLEX(KIND=dp), ALLOCATABLE                      :: received(:), work(:, :, :)
+#if defined(__OFFLOAD_CUDA) && defined(__SPLA) && defined(__OFFLOAD_GEMM)
+      TYPE(c_ptr)                                        :: device
+      INTEGER                                            :: id, projection_handle, streams, tile
+      INTEGER, ALLOCATABLE                               :: ids(:)
+      TYPE(mp_comm_type)                                 :: node
+#endif
+      INTEGER                                            :: panel_width
+      LOGICAL                                            :: resident
       INTEGER :: block_size, first, handle, i_column, i_job, iv, job, last, n_grid, n_jobs, n_output, &
                  n_parts, n_recv, n_vectors, n_workers, width
       LOGICAL                                            :: projected
@@ -1341,10 +1381,40 @@ CONTAINS
       IF (projected) n_parts = MAX(1, MIN(n_vectors/ll_batch_cols, n_workers/MAX(1, n_jobs)))
       block_size = MAX(1, (n_vectors + n_parts - 1)/n_parts)
       n_workers = MAX(1, MIN(n_workers, n_jobs*n_parts))
+      panel_width = MAX(1, MIN(n_grid, ll_batch_cols))
+      resident = .FALSE.
+#if defined(__OFFLOAD_CUDA) && defined(__SPLA) && defined(__OFFLOAD_GEMM)
+      device = c_null_ptr
+      IF (.NOT. projected) CALL fft%gemm%prepare(n_workers)
+      IF (projected .AND. local_gemm_uses_spla()) THEN
+         ! Even ranks without local k points must participate in the node collective.
+         CALL node%from_split_type(para_env, mp_comm_split_type_shared, key=para_env%mepos)
+         ALLOCATE (ids(node%num_pe))
+         id = cp2k_ll_device()
+         CALL node%allgather(id, ids)
+         CALL node%free()
+         IF (id >= 0 .AND. n_jobs > 0 .AND. n_vectors > 0 .AND. fft%last_col >= fft%first_col) THEN
+            streams = MIN(n_workers, n_jobs)
+            tile = MIN(256, fft%last_col - fft%first_col + 1)
+            device = cp2k_ll_create(n_grid, n_vectors, COUNT(ids == id), streams, tile)
+         END IF
+         resident = c_associated(device)
+         IF (resident) THEN
+            ! A single stream owns all AO columns of one k point.
+            panel_width = tile
+            n_workers = streams
+            block_size = n_vectors
+            CALL timeset("add_ll_resident", projection_handle)
+         ELSE
+            CALL timeset("add_ll_host_fallback", projection_handle)
+         END IF
+      END IF
+#else
       CALL fft%gemm%prepare(n_workers)
+#endif
       ALLOCATE (received(MAX(1, SUM(fft%ll_counts)*n_jobs)), &
-                ll_columns(n_grid, MIN(n_grid, ll_batch_cols), n_workers))
-      IF (projected) ALLOCATE (work(ll_batch_cols, block_size, n_workers))
+                ll_columns(n_grid, panel_width, n_workers))
+      IF (projected .AND. .NOT. resident) ALLOCATE (work(ll_batch_cols, block_size, n_workers))
       i_column = 0
       DO first = 1, MAXVAL(counts), width
          CALL receive_ll_batch(X_ll_q, para_env, fft, counts, first, width, i_column, &
@@ -1363,6 +1433,10 @@ CONTAINS
          !$OMP END PARALLEL DO
       END DO
       CPASSERT(i_column == SIZE(X_ll_q, 3))
+#if defined(__OFFLOAD_CUDA) && defined(__SPLA) && defined(__OFFLOAD_GEMM)
+      IF (resident) CALL cp2k_ll_destroy(device, n_workers)
+      IF (projected .AND. local_gemm_uses_spla()) CALL timestop(projection_handle)
+#endif
       CALL timestop(handle)
 
    CONTAINS
@@ -1381,19 +1455,41 @@ CONTAINS
          COMPLEX(KIND=dp), INTENT(INOUT)                    :: out_columns(n_output, nv)
 
          INTEGER                                            :: first_col, last_col, n_cols, t
+#if defined(__OFFLOAD_CUDA) && defined(__SPLA) && defined(__OFFLOAD_GEMM)
+         COMPLEX(KIND=dp), POINTER, CONTIGUOUS              :: panel(:, :)
+#endif
 
          t = 1
 !$       t = omp_get_thread_num() + 1
-         DO first_col = fft%first_col, fft%last_col, ll_batch_cols
-            last_col = MIN(first_col + ll_batch_cols - 1, fft%last_col)
+         DO first_col = fft%first_col, fft%last_col, panel_width
+            last_col = MIN(first_col + panel_width - 1, fft%last_col)
             n_cols = last_col - first_col + 1
+#if defined(__OFFLOAD_CUDA) && defined(__SPLA) && defined(__OFFLOAD_GEMM)
+            IF (resident) THEN
+               ! Pack only rows that enter the product, including partial edge panels.
+               panel(1:last_col, 1:n_cols) => ll_columns(:, :, t)
+               CALL unpack_ll_columns(fft, first_col, n_cols, point, received, recv_displs, panel)
+               CALL cp2k_ll_apply(device, t - 1, n_grid, nv, first_col - 1, n_cols, &
+                                  MERGE(1, 0, first_col == fft%first_col), MERGE(1, 0, last_col == fft%last_col), &
+                                  Y, out_columns, panel)
+               CYCLE
+            END IF
+#endif
             CALL unpack_ll_columns(fft, first_col, n_cols, point, received, recv_displs, ll_columns(:, :, t))
             IF (projected) THEN
                ! W = U(:,C)† Y(:,J), then add Y(C,:)† W to the AO columns J.
+#if defined(__OFFLOAD_CUDA) && defined(__SPLA) && defined(__OFFLOAD_GEMM)
+               ! Insufficient device budget: use BLAS without SPLA staging allocations.
+               CALL zgemm('C', 'N', n_cols, nv, last_col, z_one, ll_columns(1, 1, t), n_grid, &
+                          Y(1, iv), n_grid, z_zero, work(1, 1, t), ll_batch_cols)
+               CALL zgemm('C', 'N', n_vectors, nv, n_cols, z_one, Y(first_col, 1), n_grid, &
+                          work(1, 1, t), ll_batch_cols, z_one, out_columns, n_vectors)
+#else
                CALL fft%gemm%worker(t)%gemm_z('C', 'N', n_cols, nv, last_col, z_one, ll_columns(1, 1, t), n_grid, &
                                               Y(1, iv), n_grid, z_zero, work(1, 1, t), ll_batch_cols)
                CALL fft%gemm%worker(t)%gemm_z('C', 'N', n_vectors, nv, n_cols, z_one, Y(first_col, 1), n_grid, &
                                               work(1, 1, t), ll_batch_cols, z_one, out_columns, n_vectors)
+#endif
             ELSE
                CALL fft%gemm%worker(t)%gemm_z('N', 'N', last_col, nv, n_cols, z_one, ll_columns(1, 1, t), n_grid, &
                                               Y(first_col, iv), n_grid, z_one, out_columns, n_grid)
