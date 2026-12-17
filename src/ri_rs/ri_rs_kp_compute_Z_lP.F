@@ -10,18 +10,15 @@
 !> \author Jan Wilhelm (with help of ChatGPT, GPT-6 Sol and GPT-6 Astra)
 ! **************************************************************************************************
 MODULE ri_rs_kp_compute_Z_lP
-   USE input_constants,                 ONLY: do_potential_short,&
-                                              rskp_backend_gemm
    USE ISO_C_BINDING,                   ONLY: C_ASSOCIATED,&
                                               C_NULL_PTR,&
                                               C_PTR
+   USE input_constants,                 ONLY: do_potential_short,&
+                                              rskp_backend_gemm
    USE kinds,                           ONLY: dp,&
                                               int_8
    USE kpoint_lattice_fft,              ONLY: fft_profile_enabled
    USE kpoint_transform,                ONLY: cell_to_k_transform
-#if defined(__OFFLOAD_CUDA) && defined(__SPLA) && defined(__OFFLOAD_GEMM)
-   USE local_gemm_api,                  ONLY: local_gemm_uses_spla
-#endif
    USE machine,                         ONLY: m_walltime
    USE mathconstants,                   ONLY: pi,&
                                               z_one,&
@@ -57,39 +54,46 @@ MODULE ri_rs_kp_compute_Z_lP
    INTERFACE
       SUBROUTINE ri_rs_dllp_uuid(uuid) BIND(C)
          USE ISO_C_BINDING, ONLY: C_INT
-         INTEGER(C_INT), INTENT(OUT) :: uuid(4)
+         INTEGER(C_INT), INTENT(OUT)                        :: uuid(4)
+
       END SUBROUTINE
-      FUNCTION ri_rs_dllp_create(m, n, k, images, count, peers) BIND(C) RESULT(ctx)
+      FUNCTION ri_rs_dllp_create(m, n, k, images, count, peers) RESULT(ctx) BIND(C)
          USE ISO_C_BINDING, ONLY: C_INT, C_PTR
-         INTEGER(C_INT), VALUE :: m, n, k, images, count, peers
-         TYPE(C_PTR) :: ctx
+         INTEGER(C_INT), VALUE                              :: m, n, k, images, count, peers
+         TYPE(C_PTR)                                        :: ctx
+
       END FUNCTION
       SUBROUTINE ri_rs_dllp_upload(ctx, i, a) BIND(C)
          USE ISO_C_BINDING, ONLY: C_DOUBLE, C_INT, C_PTR
-         TYPE(C_PTR), VALUE :: ctx
-         INTEGER(C_INT), VALUE :: i
-         REAL(C_DOUBLE), INTENT(IN) :: a(*)
+         TYPE(C_PTR), VALUE                                 :: ctx
+         INTEGER(C_INT), VALUE                              :: i
+         REAL(C_DOUBLE), INTENT(IN)                         :: a(*)
+
       END SUBROUTINE
       SUBROUTINE ri_rs_dllp_panel(ctx, j, n, b) BIND(C)
          USE ISO_C_BINDING, ONLY: C_DOUBLE, C_INT, C_PTR
-         TYPE(C_PTR), VALUE :: ctx
-         INTEGER(C_INT), VALUE :: j, n
-         REAL(C_DOUBLE), INTENT(IN) :: b(*)
+         TYPE(C_PTR), VALUE                                 :: ctx
+         INTEGER(C_INT), VALUE                              :: j, n
+         REAL(C_DOUBLE), INTENT(IN)                         :: b(*)
+
       END SUBROUTINE
       SUBROUTINE ri_rs_dllp_add(ctx, i, n, block) BIND(C)
          USE ISO_C_BINDING, ONLY: C_INT, C_PTR
-         TYPE(C_PTR), VALUE :: ctx
-         INTEGER(C_INT), VALUE :: i, n, block
+         TYPE(C_PTR), VALUE                                 :: ctx
+         INTEGER(C_INT), VALUE                              :: i, n, block
+
       END SUBROUTINE
       SUBROUTINE ri_rs_dllp_download(ctx, n, c) BIND(C)
          USE ISO_C_BINDING, ONLY: C_DOUBLE, C_INT, C_PTR
-         TYPE(C_PTR), VALUE :: ctx
-         INTEGER(C_INT), VALUE :: n
-         REAL(C_DOUBLE), INTENT(OUT) :: c(*)
+         TYPE(C_PTR), VALUE                                 :: ctx
+         INTEGER(C_INT), VALUE                              :: n
+         REAL(C_DOUBLE), INTENT(OUT)                        :: c(*)
+
       END SUBROUTINE
       SUBROUTINE ri_rs_dllp_destroy(ctx) BIND(C)
          USE ISO_C_BINDING, ONLY: C_PTR
-         TYPE(C_PTR), VALUE :: ctx
+         TYPE(C_PTR), VALUE                                 :: ctx
+
       END SUBROUTINE
    END INTERFACE
 #endif
@@ -564,6 +568,10 @@ CONTAINS
 !> \param D_gamma Unsigned sum for the Γ-point solve when using mesh blocks.
 ! **************************************************************************************************
    SUBROUTINE compute_D_llp(ri_rs_kp, grid_points, cell_to_index, active_cells, slot, D_llp_R, D_gamma)
+#if defined(__OFFLOAD_CUDA) && defined(__SPLA) && defined(__OFFLOAD_GEMM)
+      USE local_gemm_api, ONLY: local_gemm_uses_spla
+#endif
+
       TYPE(ri_rs_kp_type), POINTER                       :: ri_rs_kp
       REAL(dp), INTENT(IN)                               :: grid_points(:, :)
       INTEGER, ALLOCATABLE, INTENT(IN)                   :: cell_to_index(:, :, :)

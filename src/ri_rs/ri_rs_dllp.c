@@ -9,6 +9,7 @@
 #include "../offload/offload_library.h"
 #include "../offload/offload_runtime.h"
 #include <cublas_v2.h>
+#include <stdlib.h>
 #include <string.h>
 
 typedef struct {
@@ -28,7 +29,8 @@ void ri_rs_dllp_uuid(int uuid[4]) {
     memset(uuid, 0, sizeof(prop.uuid.bytes));
 }
 
-/** One ordered stream and explicit cuBLAS workspace per rank, never per thread. */
+/** One ordered stream and explicit cuBLAS workspace per rank, never per thread.
+ */
 void *ri_rs_dllp_create(int m, int n, int k, int images, int count, int peers) {
   const size_t mib = 1024 * 1024;
   const size_t workspace = 4 * mib;
@@ -118,14 +120,14 @@ void ri_rs_dllp_add(dllp_context *ctx, int i, int n, int block) {
   const double one = 1.0;
   const double *a = ctx->a + (size_t)(i - 1) * m * k;
   double *c = ctx->c + (size_t)(block - 1) * m * n;
-  cublasStatus_t status =
-      cublasDgemm(ctx->handle, CUBLAS_OP_N, CUBLAS_OP_T, m, n, k, &one, a, m,
-                  ctx->b, n, &one, c, m);
+  cublasStatus_t status = cublasDgemm(ctx->handle, CUBLAS_OP_N, CUBLAS_OP_T, m,
+                                      n, k, &one, a, m, ctx->b, n, &one, c, m);
   cp_assert(status == CUBLAS_STATUS_SUCCESS);
 }
 
 void ri_rs_dllp_download(dllp_context *ctx, int n, double *c) {
-  offloadMemcpyDtoH(c, ctx->c, (size_t)ctx->m * n * ctx->count * sizeof(double));
+  offloadMemcpyDtoH(c, ctx->c,
+                    (size_t)ctx->m * n * ctx->count * sizeof(double));
 }
 
 void ri_rs_dllp_destroy(dllp_context *ctx) {
