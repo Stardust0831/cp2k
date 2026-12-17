@@ -92,6 +92,7 @@ MODULE hfx_ri_rs_kp
                                               int_8
    USE kpoint_types,                    ONLY: get_kpoint_info,&
                                               kpoint_type
+   USE local_gemm_api,                  ONLY: local_zgemm_aba_batch
    USE mathconstants,                   ONLY: pi,&
                                               twopi,&
                                               z_one,&
@@ -326,19 +327,17 @@ CONTAINS
 ! **************************************************************************************************
    SUBROUTINE hfx_matrix_at_k_points(ri_rs_hfx, P_k, hf_fraction, K_k)
       TYPE(hfx_ri_rs_kp_type), POINTER                   :: ri_rs_hfx
-      COMPLEX(KIND=dp), INTENT(IN)                       :: P_k(:, :, :, :)
+      COMPLEX(KIND=dp), CONTIGUOUS, INTENT(IN)           :: P_k(:, :, :, :)
       REAL(KIND=dp), INTENT(IN)                          :: hf_fraction
       COMPLEX(KIND=dp), ALLOCATABLE, INTENT(OUT)         :: K_k(:, :, :, :)
 
       CHARACTER(LEN=*), PARAMETER :: routineN = 'hfx_matrix_at_k_points'
 
-      COMPLEX(KIND=dp), ALLOCATABLE                      :: work(:, :)
-      INTEGER                                            :: handle, ik, ispin, n
+      INTEGER                                            :: handle, ik, ispin
       REAL(KIND=dp)                                      :: alpha_s, singular
 
       CALL timeset(routineN, handle)
 
-      n = ri_rs_hfx%n_ao
       alpha_s = hf_fraction*ri_rs_hfx%spin_factor
       singular = 2.0_dp*alpha_s*ri_rs_hfx%singular_energy_per_occupation
       ALLOCATE (K_k, MOLD=P_k)
@@ -347,22 +346,13 @@ CONTAINS
          CALL exchange_on_grid(ri_rs_hfx, P_k(:, :, :, ispin), K_k(:, :, :, ispin), project=.TRUE.)
 
          ! Complete K = α s (H + H†) and add the 1/q² singularity (zero for erfc).
-         !$OMP PARALLEL DEFAULT(NONE) IF(SIZE(K_k, 3) > 1) &
-         !$OMP SHARED(ri_rs_hfx, K_k, P_k, ispin, n, alpha_s, singular) PRIVATE(work)
-         IF (singular /= 0.0_dp) ALLOCATE (work(n, n))
-         !$OMP DO SCHEDULE(STATIC)
+         !$OMP PARALLEL DO DEFAULT(NONE) IF(SIZE(K_k, 3) > 1) SCHEDULE(STATIC) SHARED(K_k, ispin, alpha_s)
          DO ik = 1, SIZE(K_k, 3)
             K_k(:, :, ik, ispin) = alpha_s*(K_k(:, :, ik, ispin) + CONJG(TRANSPOSE(K_k(:, :, ik, ispin))))
-            IF (singular /= 0.0_dp) THEN
-               CALL zgemm('N', 'N', n, n, n, z_one, P_k(:, :, ik, ispin), n, ri_rs_hfx%overlap_k(:, :, ik), n, &
-                          z_zero, work, n)
-               CALL zgemm('N', 'N', n, n, n, singular*z_one, ri_rs_hfx%overlap_k(:, :, ik), n, work, n, &
-                          z_one, K_k(:, :, ik, ispin), n)
-            END IF
          END DO
-         !$OMP END DO
-         IF (ALLOCATED(work)) DEALLOCATE (work)
-         !$OMP END PARALLEL
+         !$OMP END PARALLEL DO
+         IF (singular /= 0.0_dp) CALL local_zgemm_aba_batch(singular, ri_rs_hfx%overlap_k, &
+                                                            P_k(:, :, :, ispin), K_k(:, :, :, ispin))
       END DO
 
       CALL timestop(handle)
