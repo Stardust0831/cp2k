@@ -30,6 +30,7 @@ MODULE ri_rs_kp_compute_Z_lP
    USE ri_rs_kp_types,                  ONLY: ri_rs_kp_type,&
                                               ri_rs_translation_map_type
    USE ri_rs_types,                     ONLY: rows_of_rank
+!$ USE omp_lib, ONLY: omp_get_max_threads, omp_get_thread_num
 #include "../base/base_uses.f90"
 
    IMPLICIT NONE
@@ -530,7 +531,7 @@ CONTAINS
 
       INTEGER                                            :: bin, cell_A(3), first, handle, i, i_A, &
                                                             i_R, j, j_R, last, n_active, n_grid, &
-                                                            n_rows, next_progress, width
+                                                            n_rows, n_threads, next_progress, t, width
       INTEGER(int_8)                                     :: block_elements, n_done, n_total
       REAL(dp)                                           :: progress_start, weight
       REAL(dp), ALLOCATABLE                              :: phi(:, :)
@@ -545,6 +546,9 @@ CONTAINS
       END IF
       n_grid = SIZE(grid_points, 2)
       n_active = SIZE(active_cells)
+      n_threads = 1
+!$    n_threads = omp_get_max_threads()
+      CALL ri_rs_kp%gemm%prepare(n_threads)
       width = n_grid
       IF (ALLOCATED(D_gamma)) THEN
          ! Keep the column block within the size of the active AO images and the 64 MiB limit.
@@ -576,14 +580,17 @@ CONTAINS
             ! At fixed j each i contributes to a distinct translation. Keep the sum over j in order.
             !$OMP PARALLEL DO DEFAULT(NONE) SCHEDULE(DYNAMIC, 4) &
             !$OMP SHARED(ri_rs_kp, active_cells, n_active, j_R, cell_to_index, n_rows, phi, blocks) &
-            !$OMP PRIVATE(i_R, cell_A, i_A) REDUCTION(+:n_done)
+            !$OMP PRIVATE(i_R, cell_A, i_A, t) REDUCTION(+:n_done)
             DO i = 1, n_active
                i_R = active_cells(i)%index
                cell_A = ri_rs_kp%ao_image_cells(:, i_R) - ri_rs_kp%ao_image_cells(:, j_R)
                i_A = cell_to_index(cell_A(1), cell_A(2), cell_A(3))
                IF (i_A < 0) CYCLE
-               CALL dgemm('N', 'T', n_rows, SIZE(phi, 1), ri_rs_kp%n_ao, 1.0_dp, active_cells(i)%phi_local, n_rows, &
-                          phi, SIZE(phi, 1), 1.0_dp, blocks(:, :, i_A), n_rows)
+               t = 1
+!$             t = omp_get_thread_num() + 1
+               CALL ri_rs_kp%gemm%worker(t)%gemm('N', 'T', n_rows, SIZE(phi, 1), ri_rs_kp%n_ao, 1.0_dp, &
+                                                 active_cells(i)%phi_local, n_rows, phi, SIZE(phi, 1), &
+                                                 1.0_dp, blocks(:, :, i_A), n_rows)
                n_done = n_done + 1
             END DO
             !$OMP END PARALLEL DO
