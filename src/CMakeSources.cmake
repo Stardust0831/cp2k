@@ -1613,6 +1613,7 @@ list(
   base/machine_cpuid.c
   base/machine_memory.c
   base/openmp_trace.c
+  ri_rs/ri_rs_ll_panel.c
   common/cp_data_dir.c)
 
 list(
