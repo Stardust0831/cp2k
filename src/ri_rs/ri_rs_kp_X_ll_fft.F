@@ -1308,7 +1308,7 @@ CONTAINS
       COMPLEX(KIND=dp), ALLOCATABLE                      :: ll_columns(:, :, :), received(:), &
                                                             work(:, :, :)
       INTEGER :: block_size, first, handle, i_column, i_job, iv, job, last, n_grid, n_jobs, n_output, &
-                 n_parts, n_recv, n_vectors, n_workers, width
+                 n_parts, n_recv, n_vectors, n_workers, width, work_cols
       LOGICAL                                            :: projected
       INTEGER :: recv_displs(0:para_env%num_pe - 1)
 
@@ -1344,7 +1344,12 @@ CONTAINS
       CALL fft%gemm%prepare(n_workers)
       ALLOCATE (received(MAX(1, SUM(fft%ll_counts)*n_jobs)), &
                 ll_columns(n_grid, MIN(n_grid, ll_batch_cols), n_workers))
-      IF (projected) ALLOCATE (work(ll_batch_cols, block_size, n_workers))
+      IF (projected) THEN
+         ! Bound the extra workspace by the exchange batch size, keeping at least one panel per worker.
+         work_cols = INT(X_ll_fft_batch_bytes/(complex_bytes*block_size*n_workers))
+         work_cols = MIN(fft%last_col - fft%first_col + 1, MAX(1, work_cols/ll_batch_cols)*ll_batch_cols)
+         ALLOCATE (work(block_size, work_cols, n_workers))
+      END IF
       i_column = 0
       DO first = 1, MAXVAL(counts), width
          CALL receive_ll_batch(X_ll_q, para_env, fft, counts, first, width, i_column, &
@@ -1380,20 +1385,26 @@ CONTAINS
          COMPLEX(KIND=dp), INTENT(IN)                       :: Y(n_grid, n_vectors)
          COMPLEX(KIND=dp), INTENT(INOUT)                    :: out_columns(n_output, nv)
 
-         INTEGER                                            :: first_col, last_col, n_cols, t
+         INTEGER                                            :: first_col, last_col, n_cols, packed, t
 
          t = 1
 !$       t = omp_get_thread_num() + 1
+         packed = 0
          DO first_col = fft%first_col, fft%last_col, ll_batch_cols
             last_col = MIN(first_col + ll_batch_cols - 1, fft%last_col)
             n_cols = last_col - first_col + 1
             CALL unpack_ll_columns(fft, first_col, n_cols, point, received, recv_displs, ll_columns(:, :, t))
             IF (projected) THEN
-               ! W = U(:,C)† Y(:,J), then add Y(C,:)† W to the AO columns J.
-               CALL fft%gemm%worker(t)%gemm_z('C', 'N', n_cols, nv, last_col, z_one, ll_columns(1, 1, t), n_grid, &
-                                              Y(1, iv), n_grid, z_zero, work(1, 1, t), ll_batch_cols)
-               CALL fft%gemm%worker(t)%gemm_z('C', 'N', n_vectors, nv, n_cols, z_one, Y(first_col, 1), n_grid, &
-                                              work(1, 1, t), ll_batch_cols, z_one, out_columns, n_vectors)
+               ! Append W = Y(:,J)† U(:,C) by columns, then add Y(C,:)† W† once per group.
+               CALL fft%gemm%worker(t)%gemm_z('C', 'N', nv, n_cols, last_col, z_one, Y(1, iv), n_grid, &
+                                              ll_columns(1, 1, t), n_grid, z_zero, work(1, packed + 1, t), block_size)
+               packed = packed + n_cols
+               IF (packed == work_cols .OR. last_col == fft%last_col) THEN
+                  CALL fft%gemm%worker(t)%gemm_z('C', 'C', n_vectors, nv, packed, z_one, &
+                                                 Y(last_col - packed + 1, 1), n_grid, work(1, 1, t), block_size, &
+                                                 z_one, out_columns, n_vectors)
+                  packed = 0
+               END IF
             ELSE
                CALL fft%gemm%worker(t)%gemm_z('N', 'N', last_col, nv, n_cols, z_one, ll_columns(1, 1, t), n_grid, &
                                               Y(first_col, iv), n_grid, z_one, out_columns, n_grid)
