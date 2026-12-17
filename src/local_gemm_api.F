@@ -9,6 +9,7 @@ MODULE local_gemm_api
    USE ISO_C_BINDING, ONLY: C_NULL_PTR, &
                             C_PTR
    USE kinds, ONLY: dp
+   USE mathconstants, ONLY: z_one, z_zero
 #if defined(__SPLA) && defined(__OFFLOAD_GEMM)
    USE input_constants, ONLY: do_dgemm_spla
    USE ISO_C_BINDING, ONLY: C_ASSOCIATED, &
@@ -36,7 +37,7 @@ MODULE local_gemm_api
    CHARACTER(LEN=*), PARAMETER, PRIVATE :: moduleN = 'local_gemm_api'
 
    PUBLIC :: local_gemm_ctxt_type, local_gemm_pool_type, &
-             local_gemm_set_library
+             local_gemm_set_library, local_zgemm_aba_batch
 
    INTEGER, PARAMETER, PUBLIC :: &
       LOCAL_GEMM_PU_HOST = 0, &
@@ -160,6 +161,56 @@ CONTAINS
 
       END SUBROUTINE local_${prefix}$gemm
    #:endfor
+
+! **************************************************************************************************
+!> \brief Accumulate C += alpha A (B A) independently for each pair of square matrices.
+!> \param alpha real scale
+!> \param A outer matrices, indexed by batch in the last dimension
+!> \param B middle matrices
+!> \param C output matrices
+! **************************************************************************************************
+   SUBROUTINE local_zgemm_aba_batch(alpha, A, B, C)
+      REAL(KIND=dp), INTENT(IN)                          :: alpha
+      COMPLEX(KIND=dp), CONTIGUOUS, INTENT(IN)           :: A(:, :, :), B(:, :, :)
+      COMPLEX(KIND=dp), CONTIGUOUS, INTENT(INOUT)        :: C(:, :, :)
+
+      COMPLEX(KIND=dp), ALLOCATABLE                      :: work(:, :)
+      INTEGER                                            :: i, n, nb
+
+#if defined(__SPLA) && defined(__OFFLOAD_GEMM) && (defined(__OFFLOAD_CUDA) || defined(__OFFLOAD_HIP))
+      INTERFACE
+         FUNCTION offload_zgemm_aba_batch(n, nb, alpha, A, B, C) BIND(C) RESULT(done)
+            USE ISO_C_BINDING, ONLY: C_BOOL, C_DOUBLE, C_DOUBLE_COMPLEX, C_INT
+            INTEGER(C_INT), VALUE :: n, nb
+            REAL(C_DOUBLE), VALUE :: alpha
+            COMPLEX(C_DOUBLE_COMPLEX), INTENT(IN) :: A(*), B(*)
+            COMPLEX(C_DOUBLE_COMPLEX), INTENT(INOUT) :: C(*)
+            LOGICAL(C_BOOL) :: done
+         END FUNCTION
+      END INTERFACE
+#endif
+
+      n = SIZE(A, 1)
+      nb = SIZE(A, 3)
+      CPASSERT(SIZE(A, 2) == n .AND. ALL(SHAPE(A) == SHAPE(B)) .AND. ALL(SHAPE(A) == SHAPE(C)))
+      IF (n == 0 .OR. nb == 0) RETURN
+#if defined(__SPLA) && defined(__OFFLOAD_GEMM) && (defined(__OFFLOAD_CUDA) || defined(__OFFLOAD_HIP))
+      IF (do_dgemm == do_dgemm_spla .AND. nb > 1) THEN
+         CALL offload_activate_chosen_device()
+         IF (offload_zgemm_aba_batch(n, nb, alpha, A, B, C)) RETURN
+      END IF
+#endif
+      !$OMP PARALLEL DEFAULT(NONE) IF(nb > 1) SHARED(A, B, C, n, nb, alpha) PRIVATE(work)
+      ALLOCATE (work(n, n))
+      !$OMP DO SCHEDULE(STATIC)
+      DO i = 1, nb
+         CALL zgemm('N', 'N', n, n, n, z_one, B(:, :, i), n, A(:, :, i), n, z_zero, work, n)
+         CALL zgemm('N', 'N', n, n, n, alpha*z_one, A(:, :, i), n, work, n, z_one, C(:, :, i), n)
+      END DO
+      !$OMP END DO
+      DEALLOCATE (work)
+      !$OMP END PARALLEL
+   END SUBROUTINE local_zgemm_aba_batch
 
 #if defined(__SPLA) && defined(__OFFLOAD_GEMM)
 ! **************************************************************************************************
