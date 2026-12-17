@@ -1248,6 +1248,10 @@ CONTAINS
       n_threads = 1
 !$    n_threads = omp_get_max_threads()
       CALL ri_rs_hfx%ri_rs_kp%gemm%prepare(n_threads)
+      ! Small grid panels repeatedly transfer the same host-resident AO vectors.
+      DO t = 1, n_threads
+         CALL ri_rs_hfx%ri_rs_kp%gemm%worker(t)%set_op_threshold_gpu(32000000)
+      END DO
       !$OMP PARALLEL DO DEFAULT(NONE) IF(nkp_local > 1) SCHEDULE(STATIC) PRIVATE(i, n, t) &
       !$OMP SHARED(nkp_local, n_ao, n_grid, eigenvalues, weights, vectors, ri_rs_hfx, orbitals)
       DO ik = 1, nkp_local
