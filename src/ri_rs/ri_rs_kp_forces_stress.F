@@ -2239,7 +2239,7 @@ CONTAINS
       TYPE(ri_rs_kp_type), POINTER                       :: ri_rs_kp
       COMPLEX(KIND=dp), INTENT(IN)                       :: B_lP_q(:, :, :)
       INTEGER, INTENT(IN)                                :: owned_q(:), weighted_q(:)
-      REAL(KIND=dp), INTENT(IN)                          :: class_phases(:, :)
+      REAL(KIND=dp), CONTIGUOUS, INTENT(IN)              :: class_phases(:, :)
       INTEGER, INTENT(IN)                                :: n_ranks_per_rank_group, &
                                                             rank_in_rank_group
       REAL(KIND=dp), INTENT(IN)                          :: kind_flops(:)
@@ -2316,6 +2316,7 @@ CONTAINS
                          REAL(MAX(1, MAXVAL(position_offset(1:) - &
                                             position_offset(:n_ranks_per_rank_group - 1))), &
                               dp)))))
+      CALL ri_rs_kp%gemm%prepare(omp_get_max_threads())
       ALLOCATE (B_lattice(n_cols, n_class, n_grid), buffer(n_phase, n_cols, rows_per_chunk), &
                 send_buffer(MAX(1, 2*n_owned*position_offset(n_ranks_per_rank_group)* &
                                 rows_per_chunk)), &
@@ -2384,12 +2385,12 @@ CONTAINS
                END DO
             END DO
          END DO
-         !$OMP PARALLEL DO DEFAULT(NONE) SHARED(buffer, class_phases, B_lattice, first_l, &
+         !$OMP PARALLEL DO DEFAULT(NONE) SHARED(ri_rs_kp, buffer, class_phases, B_lattice, first_l, &
          !$OMP        last_l, n_class, n_cols, n_phase) PRIVATE(l)
          DO l = first_l, last_l
-            CALL dgemm('T', 'N', n_cols, n_class, n_phase, 1.0_dp, &
-                       buffer(:, :, l - first_l + 1), n_phase, class_phases, n_phase, 0.0_dp, &
-                       B_lattice(:, :, l), MAX(1, n_cols))
+            CALL ri_rs_kp%gemm%worker(omp_get_thread_num() + 1)%gemm( &
+               'T', 'N', n_cols, n_class, n_phase, 1.0_dp, buffer(:, :, l - first_l + 1), n_phase, &
+               class_phases, n_phase, 0.0_dp, B_lattice(:, :, l), MAX(1, n_cols))
          END DO
          !$OMP END PARALLEL DO
       END DO
