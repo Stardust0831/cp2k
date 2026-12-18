@@ -206,6 +206,13 @@ cmake_dependent_option(
   "CP2K_USE_ACCEL MATCHES \"HIP|CUDA\" AND CP2K_USE_SPLA" OFF)
 
 cmake_dependent_option(
+  CP2K_ENABLE_EWALD_GPU
+  "Enable the GPU Ewald accumulator through SpLA and the shared offload API."
+  ON
+  "CP2K_USE_ACCEL MATCHES \"HIP|CUDA\" AND CP2K_USE_SPLA_GEMM_OFFLOADING"
+  OFF)
+
+cmake_dependent_option(
   CP2K_USE_CRAY_PM_ACCEL_ENERGY
   "Enable CRAY power management framework with gpu support" ON
   "CP2K_USE_ACCEL MATCHES \"OPENCL|HIP|CUDA\" AND CP2K_USE_CRAY_PM_ENERGY" OFF)
@@ -1076,7 +1083,8 @@ if(CP2K_USE_ACCEL MATCHES "CUDA" OR CP2K_USE_ACCEL MATCHES "HIP")
     "      - DBM: ${CP2K_ENABLE_DBM_GPU}\n"
     "      - FFT: ${CP2K_ENABLE_FFT_GPU}\n"
     "      - LIBXC: ${CP2K_ENABLE_LIBXC_GPU}\n"
-    "      - NNP: ${CP2K_ENABLE_NNP_GPU}\n")
+    "      - NNP: ${CP2K_ENABLE_NNP_GPU}\n"
+    "      - Ewald: ${CP2K_ENABLE_EWALD_GPU}\n")
 endif()
 
 if(CP2K_USE_ACCEL MATCHES "OPENCL")
