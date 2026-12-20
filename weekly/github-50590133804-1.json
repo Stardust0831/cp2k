@@ -1,0 +1,42 @@
+{
+  "gpus": 8,
+  "image_sha256": "4d509b506a6a6735d062951185ae7c2a096e039764dceb04932b22619b232585",
+  "input_commit": "ae624af8c1aa23951a6f2976112ba91c0f9ef09c",
+  "inputs": [
+    "CsPbI3-500-OT-GPU-grid.inp",
+    "Ag500-Gamma-cuSOLVERMp.inp",
+    "CsPbI3-500-diag-cuSOLVERMp.inp",
+    "Ag192-k222-cuSOLVERMp.inp"
+  ],
+  "job": "3785544",
+  "run_id": "github-50590133804-1",
+  "source_sha": "370b8f7dc92a818c5a3b9c6eca67b7ad1ccf4288",
+  "cases": [
+    {
+      "input": "CsPbI3-500-OT-GPU-grid.inp",
+      "state": "PENDING",
+      "exit_code": "",
+      "elapsed": ""
+    },
+    {
+      "input": "Ag500-Gamma-cuSOLVERMp.inp",
+      "state": "PENDING",
+      "exit_code": "",
+      "elapsed": ""
+    },
+    {
+      "input": "CsPbI3-500-diag-cuSOLVERMp.inp",
+      "state": "PENDING",
+      "exit_code": "",
+      "elapsed": ""
+    },
+    {
+      "input": "Ag192-k222-cuSOLVERMp.inp",
+      "state": "PENDING",
+      "exit_code": "",
+      "elapsed": ""
+    }
+  ],
+  "terminal": false,
+  "passed": false
+}
