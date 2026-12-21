@@ -2,19 +2,19 @@
   "accounting": {
     "account": "org-open-sai",
     "allocation": "billing=600,cpu=32,gres/gpu=4,mem=60G,node=1",
-    "elapsed": "00:01:19",
+    "elapsed": "00:01:17",
     "exit_code": "0:0",
-    "job": "3801171",
-    "nodes": "16v100n59",
+    "job": "3828391",
+    "nodes": "16v100n25",
     "state": "COMPLETED",
     "user": "cp2k-ci"
   },
-  "action_url": "https://github.com/Stardust0831/cp2k/actions/runs/50659834605",
-  "completed_at": "2026-12-20T17:59:04.637527+00:00",
+  "action_url": "https://github.com/Stardust0831/cp2k/actions/runs/50866501517",
+  "completed_at": "2026-12-21T18:14:43.687578+00:00",
   "error": null,
   "image_sha256": "4d509b506a6a6735d062951185ae7c2a096e039764dceb04932b22619b232585",
-  "job": "3801171",
-  "run_id": "github-50659834605-1",
+  "job": "3828391",
+  "run_id": "github-50866501517-1",
   "server_version": {
     "controller_sha": "15e28a9c0c089a320848f6181b1faff0c1d63763",
     "files": {
