@@ -40,15 +40,24 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: sai-cusolvermp-reports
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: producer
+          sparse-checkout: tools/regtesting/sai
+          persist-credentials: false
       - name: Record the benchmark separately from daily regression results
         env:
           RESULT: ${{ needs.benchmark.outputs.result }}
+          TERMINAL: ${{ fromJSON(needs.benchmark.outputs.result).terminal }}
         run: |
           mkdir -p weekly
-          python3 - <<'PY'
+          PYTHONPATH=producer/tools/regtesting/sai python3 - <<'PY'
           import json, os
           from pathlib import Path
+          from weekly_report import dashboard
           result = json.loads(os.environ["RESULT"])
+          if result["terminal"]:
+              Path("weekly/report.txt").write_text(dashboard(result))
           status = ("passed" if result["passed"] else "failed") if result["terminal"] else "in progress"
           gpus = result.get("gpus", 4)
           lines = ["# SAI weekly GPU benchmarks", "", f"Slurm {result['job']} ({status}), {gpus} V100, {gpus} MPI ranks x 4 threads.",
@@ -68,4 +77,6 @@ jobs:
             git pull --rebase origin sai-cusolvermp-reports
             git push origin HEAD:sai-cusolvermp-reports
           fi
-          python3 -c 'import json,os; r=json.loads(os.environ["RESULT"]); raise SystemExit(int(r["terminal"] and not r["passed"]))'
+          if [[ "$TERMINAL" == true ]]; then
+            grep -qx 'Status: OK' weekly/report.txt
+          fi
