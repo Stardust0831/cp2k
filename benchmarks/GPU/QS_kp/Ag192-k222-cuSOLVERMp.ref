@@ -1,0 +1,94 @@
+ CP2K| version string:                 CP2K version 2026.2 (Development Version)
+ CP2K| source code revision number:                                   370b8f7dc9
+ CP2K| cp2kflags: omp libint fftw3 libxc libxc_gpu elpa parallel scalapack mpi_f
+ CP2K|            08 cosma libxs libxsmm dbcsr_acc plumed2 spglib openblas libdf
+ CP2K|            ftd4 s_dftd3 mctc-lib tblite libvori libbqb offload_cuda spla_
+ CP2K|            _gemm_offloading cusolver cusolvermp cusolvermp_nccl hdf5 libw
+ CP2K|            wignernj
+ GLOBAL| Total number of message passing processes                             8
+ GLOBAL| Number of threads for this process                                    4
+ GLOBAL| CPU model name               AMD Ryzen Threadripper PRO 5995WX 64-Cores
+ # Slurm allocation: 8 NVIDIA V100 GPUs (16V100 partition)
+
+  *** SCF run converged in    10 steps ***
+
+
+  Electronic density on regular grids:      -2111.9999999997        0.0000000003
+  Core density on regular grids:             2111.9999999968       -0.0000000032
+  Total charge density on r-space grids:       -0.0000000029
+  Total charge density g-space grids:          -0.0000000029
+
+  Overlap energy of the core charge distribution:               0.00000032122343
+  Self energy of the core charge distribution:             -11497.58982893111897
+  Core Hamiltonian energy:                                   3894.75361583070753
+  Hartree energy:                                            1611.42355984389724
+  Exchange-correlation energy:                              -1118.02911357917174
+  Electronic entropic energy:                                  -0.00524734099679
+  Fermi energy:                                                 0.28656402793814
+
+  Total energy:                                             -7109.44701385544977
+  Total energy (extrapolated to T->0):                      -7109.44439018495177
+
+ ENERGY| Total FORCE_EVAL ( QS ) energy [hartree]          -7109.447000627279522
+
+ -------------------------------------------------------------------------------
+ -                                                                             -
+ -                                T I M I N G                                  -
+ -                                                                             -
+ -------------------------------------------------------------------------------
+ SUBROUTINE                       CALLS  ASD         SELF TIME        TOTAL TIME
+                                MAXIMUM       AVERAGE  MAXIMUM  AVERAGE  MAXIMUM
+ CP2K                                 1  1.0    1.382    1.705  118.739  118.739
+ qs_forces                            1  2.0    0.001    0.001  116.789  116.789
+ qs_energies                          1  3.0    0.006    0.008  108.226  108.226
+ scf_env_do_scf                       1  4.0    0.001    0.001  100.209  100.216
+ scf_env_do_scf_inner_loop           10  5.0    0.004    0.004  100.208  100.215
+ qs_scf_new_mos_kp                   10  6.0    0.000    0.001   63.381   63.445
+ do_general_diag_kp                  10  7.0    0.849    1.001   63.381   63.445
+ cp_cfm_geeig                        10  8.0    0.027    0.028   24.187   24.679
+ cp_cfm_general_cusolver             10  9.0   24.160   24.652   24.160   24.652
+ kpoint_operator_prepare             11  8.0    0.255    0.259   16.858   18.335
+ write_kpoints_restart               10  6.0    0.118    0.173   17.350   17.357
+ kpoint_density_transform            11  7.7    0.028    0.035   14.757   14.840
+ kpoint_density_transform_batch      11  8.7    0.463    0.484   14.677   14.767
+ qs_ks_update_qs_env                 10  6.0    0.000    0.000   10.539   10.572
+ rskp_capture                        11  9.0    3.400    3.682    8.264    9.801
+ cp_fm_write_unformatted             58  7.0    2.679    8.495    8.761    9.068
+ copy_dbcsr_to_fm                    58  7.0    1.031    1.160    8.471    8.817
+ rebuild_ks_matrix                   11  6.7    0.000    0.000    8.435    8.472
+ qs_ks_build_kohn_sham_matrix        11  7.7    0.006    0.009    8.435    8.472
+ rskp_route_create                   10  9.0    7.851    8.131    8.144    8.157
+ build_core_hamiltonian_matrix_       1  3.0    0.001    0.001    6.936    7.440
+ dbcsr_to_fm_plan_create             58  8.0    6.008    6.299    6.937    7.265
+ mp_send_dv                         580  8.0    6.013    7.110    6.013    7.110
+ kp_density_reduce               203808  9.7    0.147    0.150    5.337    5.672
+ mp_bcast_dv                         11 10.0    3.834    5.300    3.834    5.300
+ mp_sum_scatter_dv               203808 10.7    4.744    5.061    4.744    5.061
+ dbcsr_copy                        1392  7.1    4.430    4.574    4.832    4.944
+ kpoint_density_matrices             11  7.7    0.308    0.336    4.758    4.845
+ kpoint_set_mo_occupation            10  8.0    0.032    0.033    1.907    4.804
+ mp_sum_dm3                          10  9.0    1.875    4.771    1.875    4.771
+ fft_wrap_pw1pw2                    197 10.6    0.005    0.006    4.401    4.457
+ self_consistency_check              10  6.0    0.002    0.003    4.168    4.171
+ qs_energies_init_hamiltonians        1  4.0    0.003    0.005    3.809    3.809
+ dbcsr_set                         1694  8.0    0.003    0.004    3.399    3.802
+ dbcsr_zero                        1694  9.0    3.396    3.798    3.396    3.798
+ parallel_gemm_cfm                   11  8.7    0.000    0.000    3.544    3.646
+ parallel_gemm_cfm_cosma             11  9.7    3.544    3.646    3.544    3.646
+ fft_wrap_pw1pw2_200                131 11.7    0.002    0.002    3.571    3.597
+ dbcsr_dot_batch                     23  8.7    2.726    2.998    3.232    3.240
+ evaluate_core_matrix_traces         11  6.7    0.000    0.000    3.222    3.222
+ calculate_ptrace_kp                 22  7.7    0.000    0.000    3.221    3.222
+ build_core_hamiltonian_matrix        1  5.0    0.002    0.003    3.010    3.105
+ mp_alltoall_d11v                    92  8.8    2.479    2.969    2.479    2.969
+ qs_vxc_create                       11  8.7    0.002    0.002    2.917    2.923
+ xc_vxc_pw_create                    11  9.7    0.061    0.068    2.915    2.921
+ build_core_ppnl_forces               1  4.0    2.430    2.918    2.430    2.918
+ qs_rho_update_rho_low               11  6.0    0.000    0.000    2.871    2.904
+ calculate_rho_elec                  11  7.0    0.025    0.025    2.871    2.904
+ cp_sm_mix                          580  7.0    2.196    2.315    2.778    2.876
+ sum_up_and_integrate                11  8.7    0.000    0.001    2.719    2.792
+ integrate_v_rspace                  11  9.7    0.000    0.000    2.696    2.765
+ mp_bcast_i                      203808  9.7    2.594    2.684    2.594    2.684
+ fft_gpu_r3dc1d_3d_ps                89 12.3    0.606    0.642    2.331    2.376
+ -------------------------------------------------------------------------------

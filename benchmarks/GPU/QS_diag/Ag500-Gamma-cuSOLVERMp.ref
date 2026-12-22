@@ -1,0 +1,82 @@
+ CP2K| version string:                 CP2K version 2026.2 (Development Version)
+ CP2K| source code revision number:                                   370b8f7dc9
+ CP2K| cp2kflags: omp libint fftw3 libxc libxc_gpu elpa parallel scalapack mpi_f
+ CP2K|            08 cosma libxs libxsmm dbcsr_acc plumed2 spglib openblas libdf
+ CP2K|            ftd4 s_dftd3 mctc-lib tblite libvori libbqb offload_cuda spla_
+ CP2K|            _gemm_offloading cusolver cusolvermp cusolvermp_nccl hdf5 libw
+ CP2K|            wignernj
+ GLOBAL| Total number of message passing processes                             8
+ GLOBAL| Number of threads for this process                                    4
+ GLOBAL| CPU model name               AMD Ryzen Threadripper PRO 5995WX 64-Cores
+ # Slurm allocation: 8 NVIDIA V100 GPUs (16V100 partition)
+
+  *** SCF run converged in    10 steps ***
+
+
+  Electronic density on regular grids:      -5499.9999999997        0.0000000003
+  Core density on regular grids:             5499.9999999917       -0.0000000083
+  Total charge density on r-space grids:       -0.0000000081
+  Total charge density g-space grids:          -0.0000000081
+
+  Overlap energy of the core charge distribution:               0.00000083651934
+  Self energy of the core charge distribution:             -29941.64017950812195
+  Core Hamiltonian energy:                                  10146.21521323288289
+  Hartree energy:                                            4193.90833292464049
+  Exchange-correlation energy:                              -2912.25211405215077
+  Electronic entropic energy:                                  -0.03831616886884
+  Fermi energy:                                                 0.28216553648479
+
+  Total energy:                                            -18513.80706273418400
+  Total energy (extrapolated to T->0):                     -18513.78790464975100
+
+ ENERGY| Total FORCE_EVAL ( QS ) energy [hartree]         -18513.807020303702302
+
+ -------------------------------------------------------------------------------
+ -                                                                             -
+ -                                T I M I N G                                  -
+ -                                                                             -
+ -------------------------------------------------------------------------------
+ SUBROUTINE                       CALLS  ASD         SELF TIME        TOTAL TIME
+                                MAXIMUM       AVERAGE  MAXIMUM  AVERAGE  MAXIMUM
+ CP2K                                 1  1.0    1.615    1.848  116.816  116.816
+ qs_forces                            1  2.0    0.001    0.001  114.542  114.543
+ qs_energies                          1  3.0    0.004    0.006   95.797   95.799
+ scf_env_do_scf                       1  4.0    0.001    0.001   84.051   84.070
+ scf_env_do_scf_inner_loop           10  5.0    0.002    0.003   84.050   84.068
+ qs_scf_new_mos                      10  6.0    0.055    0.080   61.369   61.571
+ cp_fm_geeig                         10  7.0    0.032    0.035   49.698   49.844
+ cp_fm_general_cusolver              10  8.0   49.665   49.815   49.665   49.815
+ build_core_hamiltonian_matrix_       1  3.0    0.000    0.000   16.259   17.018
+ rebuild_ks_matrix                   11  6.7    0.000    0.000   16.072   16.295
+ qs_ks_build_kohn_sham_matrix        11  7.7    0.004    0.006   16.072   16.295
+ qs_ks_update_qs_env                 10  6.0    0.000    0.000   14.792   15.008
+ fft_wrap_pw1pw2                    197 10.6    0.006    0.008   11.699   11.875
+ fft_wrap_pw1pw2_200                131 11.7    0.002    0.002   10.756   10.934
+ qs_vxc_create                       11  8.7    0.000    0.002    8.957    9.023
+ xc_vxc_pw_create                    11  9.7    0.194    0.212    8.956    9.022
+ copy_dbcsr_to_fm                    21  6.9    2.929    3.161    7.167    7.413
+ build_core_ppnl_forces               1  4.0    6.372    7.168    6.372    7.168
+ qs_energies_init_hamiltonians        1  4.0    0.002    0.003    6.821    6.821
+ fft_gpu_c1dr3d_3d_ps               108 12.8    2.406    2.507    6.278    6.342
+ build_core_hamiltonian_matrix        1  5.0    0.001    0.003    5.713    5.962
+ qs_rho_update_rho_low               11  6.0    0.000    0.000    5.933    5.936
+ calculate_rho_elec                  11  7.0    0.070    0.074    5.933    5.936
+ cp_dbcsr_plus_fm_fm_t               11  7.8    0.001    0.001    5.656    5.725
+ calculate_dm_sparse                 10  7.0    0.059    0.063    5.498    5.551
+ fft_gpu_r3dc1d_3d_ps                89 12.3    1.946    2.176    5.413    5.536
+ sum_up_and_integrate                11  8.7    0.001    0.001    5.117    5.326
+ integrate_v_rspace                  11  9.7    0.000    0.001    5.043    5.260
+ build_core_ppl_forces                1  4.0    5.009    5.057    5.009    5.057
+ xc_rho_set_and_dset_create          11 10.7    0.801    0.857    4.485    4.593
+ xc_pw_divergence                    11 10.7    0.484    0.526    4.120    4.196
+ init_scf_run                         1  4.0    0.020    0.033    3.868    3.870
+ density_rs2pw                       11  8.0    0.001    0.001    3.350    3.440
+ dbcsr_multiply_generic              11  8.8    0.004    0.005    3.382    3.431
+ mp_alltoall_d11v                   110 10.2    3.006    3.378    3.006    3.378
+ build_overlap_matrix_low             2  5.0    3.120    3.183    3.173    3.238
+ build_kinetic_matrix_low             2  5.0    3.119    3.159    3.163    3.202
+ mp_alltoall_z22v                   197 14.6    1.900    2.878    1.900    2.878
+ dbcsr_to_fm_plan_create              3  7.3    2.309    2.509    2.698    2.710
+ build_core_ppnl                      1  6.0    2.436    2.695    2.436    2.695
+ x_to_yz                            108 13.8    1.026    1.111    2.083    2.499
+ -------------------------------------------------------------------------------
