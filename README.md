@@ -4,7 +4,7 @@ Computing resources are provided by [OPEN-SAI](https://www.open-sai.com/?lang=en
 
 Four V100 GPUs, four MPI ranks and four OpenMP threads per rank. Tests run inside the complete build-verified CP2K Apptainer image.
 
-[Latest report](report.txt) · [Detailed results](summary.md) · [Test](https://github.com/Stardust0831/cp2k/actions/runs/52808395814) · [Publication](https://github.com/Stardust0831/cp2k/actions/runs/52918393505)
+[Latest report](report.txt) · [Detailed results](summary.md) · [Test](https://github.com/Stardust0831/cp2k/actions/runs/52926634556) · [Publication](https://github.com/Stardust0831/cp2k/actions/runs/52926634556)
 
 Raw inputs, outputs and provenance are retained on SAI and, when uploaded, in Action artifacts for 90 days. The source commit in the report identifies the tested image.
 
