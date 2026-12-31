@@ -11,6 +11,9 @@ on:
         description: Retest the latest build-verified image even if tested today
         type: boolean
         default: false
+      report_run_id:
+        description: Publish only a finalized SAI run (github-<run>-<attempt>), without a GPU job
+        type: string
   push:
     branches: [feat/sai-vps-tester]
     paths:
@@ -31,29 +34,45 @@ jobs:
     timeout-minutes: 60
     outputs:
       publish: ${{ steps.test.outputs.publish }}
+      report: ${{ steps.test.outputs.report }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
           sparse-checkout: tools/regtesting/sai
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: sai-cusolvermp-reports
+          path: reports
+          persist-credentials: false
+          sparse-checkout: latest.json
+          sparse-checkout-cone-mode: false
       - name: Check gateway recovery and failure reporting
         run: python3 -m unittest discover -s tools/regtesting/sai/tests -v
-      - name: Submit or resume the fixed SAI four-GPU regression suite
+      - name: Run the SAI regression suite or recover a completed report
         id: test
         env:
           FORCE: ${{ inputs.force || 'false' }}
+          REPORT_RUN_ID: ${{ inputs.report_run_id }}
         run: |
           args=()
           if [[ "$FORCE" == true ]]; then args+=(--force); fi
+          if [[ -n "$REPORT_RUN_ID" ]]; then args+=(--report-run-id "$REPORT_RUN_ID"); fi
           python3 -u tools/regtesting/sai/relay.py "${args[@]}"
       - name: Preserve report and raw input/output files
+        id: archive
         if: always() && steps.test.outputs.publish == 'true'
+        timeout-minutes: 5
+        continue-on-error: ${{ steps.test.outputs.report != '' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: sai-cusolvermp-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/
           if-no-files-found: error
           retention-days: 90
+      - name: Note missing raw artifact
+        if: always() && steps.archive.outcome == 'failure'
+        run: echo "::warning::Raw artifact upload failed. Completed runs remain on SAI."
 
   publish:
     needs: regression
@@ -64,41 +83,23 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          persist-credentials: false
+          sparse-checkout: tools/regtesting/sai
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
           ref: sai-cusolvermp-reports
           path: reports
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: needs.regression.outputs.report == ''
         with:
           name: sai-cusolvermp-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts
       - name: Update the public dashboard report, including failures
         env:
           ACTION_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REPORT_BUNDLE: ${{ needs.regression.outputs.report }}
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import json, os, shutil
-          latest = json.loads(Path('artifacts/latest.json').read_text())
-          previous = Path('reports/latest.json')
-          if previous.exists():
-              old = json.loads(previous.read_text())
-              if old.get('completed_at', '') > latest['completed_at']:
-                  raise SystemExit('Refusing to overwrite a newer report')
-          for name in ('report.txt', 'latest.json', 'summary.md'):
-              shutil.copyfile('artifacts/' + name, 'reports/' + name)
-          Path('reports/README.md').write_text(
-              '# SAI cuSOLVERMp tester\n\n'
-              'Computing resources are provided by [OPEN-SAI](https://www.open-sai.com/?lang=en-US) '
-              '(Open Source Supercomputing Center of SAI).\n\n'
-              'Four V100 GPUs, four MPI ranks and four OpenMP threads per rank. '
-              'Tests run inside the complete build-verified CP2K Apptainer image.\n\n'
-              '[Latest report](report.txt) · [Detailed results](summary.md) · '
-              '[Latest Action](' + os.environ['ACTION_URL'] + ')\n\n'
-              'Raw inputs, outputs and provenance are retained in Action artifacts for 90 days '
-              'and on SAI. The source commit in the report identifies the tested image.\n\n'
-              'An isolated self-hosted runner on the relay VPS checks hourly for new '
-              'development/16V100 builds and refreshes the test each Beijing day. '
-              'SAI accepts only the fixed tester commands through a dedicated restricted SSH key.\n')
-          PY
+          python3 tools/regtesting/sai/publication.py
           cd reports
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

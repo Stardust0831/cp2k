@@ -1,13 +1,15 @@
 """Exercise the SSH boundary, interrupted submissions, and failure reporting."""
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
 import sys
+import tarfile
 import tempfile
 import types
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 BASE = Path(__file__).resolve().parents[1]
 
@@ -21,7 +23,9 @@ def module(name, path):
 
 entry = module("entry", "deployment/entry.py")
 server = module("server", "server.py")
-relay = module("relay", "relay.py")
+with patch.object(sys, "path", [str(BASE), *sys.path]):
+    import publication
+    import relay
 
 
 class GatewayTests(unittest.TestCase):
@@ -166,6 +170,151 @@ class GatewayTests(unittest.TestCase):
         final = json.loads(Path("artifacts/latest.json").read_text())
         self.assertEqual(final["status"], "UNKNOWN")
         self.assertIn("isolation check failed", final["error"])
+
+
+class ReportTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.addCleanup(os.chdir, Path.cwd())
+        os.chdir(directory.name)
+        self.reports = Path("reports")
+        self.reports.mkdir()
+        self.previous = self.reports / "latest.json"
+        self.output = Path("output")
+        self.enterContext(patch.dict(os.environ, dict(
+            GITHUB_RUN_ID="124", GITHUB_RUN_ATTEMPT="1", GITHUB_SHA="d" * 40,
+            GITHUB_OUTPUT=str(self.output), GITHUB_STEP_SUMMARY="step.md",
+            GITHUB_SERVER_URL="https://github.com", GITHUB_REPOSITORY="Stardust0831/cp2k"), clear=True))
+        self.enterContext(patch("builtins.print"))
+        self.inspect = dict(uid=1478400824, container="ubuntu-submit.sif", home_ssh_visible=False, code_writable=False)
+        self.latest = dict(source_sha="a" * 40, image_sha256="b" * 64, server_version={"version": 1})
+        self.final = dict(self.latest, status="OK", terminal=True, run_id="github-123-2", job="456",
+                          action_url="https://github.com/Stardust0831/cp2k/actions/runs/123",
+                          completed_at="2026-01-01T21:00:00+00:00")
+        self.cached = dict(self.final, skipped=True)
+        self.report = (f"CommitSHA: {self.final['source_sha']}\nImageSHA256: {self.final['image_sha256']}\n"
+                       f"Status: OK\nStatus: OK\nReportTime: {self.final['completed_at']}\n"
+                       f"ActionURL: {self.final['action_url']}\n")
+        self.summary = (f"Status: **OK**\nCP2K: `{self.final['source_sha']}`\nSlurm `456`: COMPLETED\n"
+                        f"[Action]({self.final['action_url']})\n")
+        server.write(self.previous, dict(self.final, run_id="github-122-1", completed_at="2026-01-01T05:00:00+08:00"))
+
+    def archive(self, **changes):
+        files = {"final.json": json.dumps(self.final), "summary.md": self.summary, "report.txt": self.report}
+        files.update(changes)
+        raw = io.BytesIO()
+        with tarfile.open(fileobj=raw, mode="w:gz") as archive:
+            for name, content in files.items():
+                member = tarfile.TarInfo("results/" + name)
+                member.size = len(content.encode())
+                archive.addfile(member, io.BytesIO(content.encode()))
+        return raw.getvalue()
+
+    def invoke(self, responses, *args, code=0):
+        self.output.unlink(missing_ok=True)
+        with patch.object(sys, "argv", ["relay.py", *args]), patch.object(relay, "remote", side_effect=responses) as remote:
+            self.assertEqual(relay.main(), code)
+        self.calls = remote.call_args_list
+        return dict(line.split("=", 1) for line in self.output.read_text().splitlines())
+
+    def poll(self, *responses, code=0):
+        return self.invoke([self.inspect, self.latest, self.cached.copy(), *responses], code=code)
+
+    def test_already_published_skips_fetch_and_upload(self):
+        server.write(self.previous, self.final)
+        self.assertEqual(self.poll(), {"publish": "false", "skipped": "true"})
+        self.assertEqual(self.calls, [call("inspect"), call("latest"),
+                                     call("start", "github-124-1", "b" * 64, "d" * 40, "once")])
+
+    def test_cached_result_recovers_without_artifact_and_next_poll_skips(self):
+        outputs = self.poll(self.archive())
+        self.assertEqual(outputs["publish"], "true")
+        self.assertEqual(self.calls[2:], [call("start", "github-124-1", "b" * 64, "d" * 40, "once"),
+                                          call("fetch", "github-123-2", binary=True)])
+        publication.publish(self.reports, Path("no-artifact"), outputs["report"], "https://example.test/124")
+        self.assertEqual(json.loads(self.previous.read_text()), self.final)
+        self.assertEqual((self.reports / "report.txt").read_text(), self.report)
+        self.assertEqual((self.reports / "summary.md").read_text(), self.summary)
+        self.assertEqual(self.poll(), {"publish": "false", "skipped": "true"})
+        self.assertEqual(len(self.calls), 3)
+
+    def test_publish_race_and_later_poll_cannot_overwrite_equal_or_newer_result(self):
+        outputs = self.poll(self.archive())
+        for stamp in ("2026-01-01T16:00:00-05:00", "2026-01-01T17:00:00-05:00"):
+            other = dict(self.final, completed_at=stamp, run_id="github-125-1")
+            server.write(self.previous, other)
+            publication.publish(self.reports, Path("no-artifact"), outputs["report"], "https://example.test/124")
+            self.assertEqual(json.loads(self.previous.read_text()), other)
+            self.assertFalse((self.reports / "README.md").exists())
+            self.assertEqual(self.poll()["publish"], "false")
+            self.assertEqual(len(self.calls), 3)
+
+    def test_report_only_never_starts_or_resumes_a_job(self):
+        outputs = self.invoke([self.inspect, self.archive(), self.final], "--report-run-id", "github-123-2")
+        self.assertEqual(outputs["publish"], "true")
+        self.assertEqual(self.calls, [call("inspect"), call("fetch", "github-123-2", binary=True),
+                                      call("status", "github-123-2")])
+        result = self.invoke([self.inspect, RuntimeError("not finalized")], "--report-run-id", "github-123-2", code=1)
+        self.assertEqual(result["publish"], "false")
+        self.assertEqual(len(self.calls), 2)
+
+    def test_report_only_must_match_requested_run_and_cannot_force(self):
+        outputs = self.invoke([self.inspect, self.archive(), self.final], "--report-run-id", "github-125-1", code=1)
+        self.assertEqual(outputs["publish"], "false")
+        for args in (["--report-run-id", "bad id"], ["--report-run-id", "github-123-2", "--force"]):
+            with patch.object(sys, "argv", ["relay.py", *args]), patch.object(sys, "stderr", io.StringIO()), \
+                    patch.object(relay, "remote") as remote:
+                with self.assertRaises(SystemExit):
+                    relay.main()
+                remote.assert_not_called()
+
+    def test_failed_fetch_can_be_retried_without_newer_unknown(self):
+        result = self.poll(RuntimeError("SSH timeout"), code=1)
+        self.assertEqual(result["publish"], "false")
+        self.assertFalse(Path("artifacts/latest.json").exists())
+        self.assertEqual(self.poll(self.archive())["publish"], "true")
+
+    def test_mixed_results_are_never_published(self):
+        for name, content in (("final.json", json.dumps(dict(self.final, job="123"))),
+                              ("final.json", json.dumps(self.cached)),
+                              ("report.txt", self.report.replace("Status: OK\nReportTime", "Status: FAILED\nReportTime")),
+                              ("report.txt", self.report.replace("a" * 40, "c" * 40)),
+                              ("report.txt", self.report.replace("b" * 64, "e" * 64)),
+                              ("report.txt", self.report.replace("21:00", "20:00")),
+                              ("report.txt", self.report.replace("runs/123", "runs/122")),
+                              ("summary.md", self.summary.replace("456", "457")),
+                              ("summary.md", self.summary.replace("runs/123", "runs/122"))):
+            with self.subTest(name=name, content=content):
+                self.assertEqual(self.poll(self.archive(**{name: content}), code=1)["publish"], "false")
+
+    def test_cached_result_must_match_the_original_action_controller_and_image(self):
+        for changes in (dict(server_version={"version": 2}), dict(image_sha256="1" * 64),
+                        dict(source_sha="2" * 40), dict(run_id="github-122-2"), dict(terminal=False)):
+            with self.subTest(changes=changes):
+                self.cached = dict(self.final, skipped=True, **changes)
+                self.assertEqual(self.poll(code=1)["publish"], "false")
+                self.assertEqual(len(self.calls), 3)
+
+    def test_force_still_submits_and_publishes_a_new_result(self):
+        running = dict(run_id="github-123-2", terminal=False, job="456", state="SUBMITTED")
+        with patch.dict(os.environ, GITHUB_RUN_ID="123", GITHUB_RUN_ATTEMPT="2"), patch.object(relay.time, "sleep"):
+            result = self.invoke([self.inspect, self.latest, running, self.final, self.archive()], "--force")
+        self.assertEqual(self.calls[2:], [call("start", "github-123-2", "b" * 64, "d" * 40, "force"),
+                                          call("status", "github-123-2"), call("fetch", "github-123-2", binary=True)])
+        self.assertEqual(result["publish"], "true")
+
+    def test_fresh_failure_publishes_even_when_report_needs_artifact(self):
+        self.final.update(status="FAILED")
+        self.report = self.report.replace("Status: OK\nReportTime", "Status: FAILED\nReportTime")
+        self.summary = self.summary.replace("**OK**", "**FAILED**") + os.urandom(120000).hex()
+        running = dict(run_id=self.final["run_id"], terminal=False, resumed=True)
+        with patch.object(relay.time, "sleep"):
+            result = self.invoke([self.inspect, self.latest, running, self.final, self.archive()], code=1)
+        self.assertEqual(result["publish"], "true")
+        self.assertEqual(result["report"], "")
+        publication.publish(self.reports, Path("artifacts"), result["report"], "https://example.test/124")
+        self.assertEqual(json.loads(self.previous.read_text()), self.final)
 
 
 if __name__ == "__main__":

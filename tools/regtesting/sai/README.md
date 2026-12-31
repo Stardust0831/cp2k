@@ -42,12 +42,22 @@ do not establish GPU acceptance or a successful natural schedule trigger.
 
 ## Results and recovery
 
-Each Action uploads the original and adapted inputs, their diff, raw output,
-rank/GPU records, image/source identity, and Slurm accounting. Artifacts are kept
-for 90 days on GitHub; raw runs also remain under the SAI state directory.
+The Action uploads the original and adapted inputs, their diff, raw output,
+rank/GPU records, image/source identity, and Slurm accounting. Successful uploads
+are kept for 90 days on GitHub. Raw runs also remain under the SAI state directory.
 A separate GitHub-hosted job updates `sai-cusolvermp-reports`, including failed
 tests and infrastructure errors. The VPS runner has only a read-only GitHub
 token. The tested CP2K commit, not the workflow commit, appears in the report.
+
+The relay passes the three public files as a compressed job output so that a
+raw upload timeout does not block publication. Oversized reports use the full
+artifact. Each poll compares the cached result with the published `latest.json`
+and retries a missing publication using the original run ID. The publisher
+checks the branch again and skips equal or older results.
+
+To recover a finalized run even after the image or Beijing day has changed,
+dispatch the workflow with `report_run_id=github-<run>-<attempt>` and leave
+`force` off. This path only reads the completed run and cannot submit a job.
 
 * [Public dashboard report](https://raw.githubusercontent.com/Stardust0831/cp2k/sai-cusolvermp-reports/report.txt)
 * [Actions](https://github.com/Stardust0831/cp2k/actions/workflows/sai-cusolvermp.yml)
