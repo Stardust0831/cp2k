@@ -11,6 +11,7 @@ PROGRAM ri_rs_dlp_gpu_unittest
                                               int_8
    USE libcp2k,                         ONLY: cp2k_finalize,&
                                               cp2k_init
+   USE mathconstants,                   ONLY: pi
    USE message_passing,                 ONLY: mp_comm_world
    USE orbital_pointers,                ONLY: init_orbital_pointers
    USE ri_rs_dlp_gpu,                   ONLY: &
@@ -47,7 +48,7 @@ PROGRAM ri_rs_dlp_gpu_unittest
       IF (ANY(ABS(large(1, 1, :) - [(3.0_dp*REAL(i, dp), i=1, SIZE(large))]) > 0.0_dp)) ERROR STOP "Split image batch"
    END IF
    CALL derivatives(0_int_8, cpu_force, accepted)
-   IF (accepted /= 0) ERROR STOP "No derivative worker should fit"
+   IF (accepted /= 0) ERROR STOP "Zero budget must use the host"
    CALL derivatives(131072_int_8, mixed_force, accepted)
    IF (sharing > 0 .AND. accepted /= 1) ERROR STOP "Expected a mixed derivative calculation"
    IF (MAXVAL(ABS(cpu_force - mixed_force)) > 1.0e-12_dp) ERROR STOP "Incorrect mixed derivatives"
@@ -103,7 +104,7 @@ CONTAINS
    END SUBROUTINE integrate
 
 ! **************************************************************************************************
-!> \brief Two independent cubes share one small budget. Only the first worker fits.
+!> \brief Check device, low-budget and untabulated derivatives. Only the first worker fits.
 !>        At x=1, phi=1/2, dphi/dx=-log(2). The constant RI table gives U=2B.
 !> \param budget Bytes available to the first worker.
 !> \param terms Summed forces at the AO centre, RI centre and interpolation point.
@@ -115,11 +116,13 @@ CONTAINS
       INTEGER, INTENT(OUT)                               :: handled
 
       INTEGER                                            :: i, rows(1, 1)
-      REAL(dp)                                           :: ao(1), b(1), force(3, 3), grad(3, 1), &
+      LOGICAL                                            :: gpu
+      REAL(dp)                                           :: expected(3, 3), force(3, 3), &
                                                             origin(3, 1), point(3, 1), u
+      REAL(dp), TARGET                                   :: ao(1), b(1), grad(3, 1)
       TYPE(dlp_gpu_type)                                 :: coeff, worker
       TYPE(gto_basis_set_type)                           :: basis
-      TYPE(radial_interpolation_type)                    :: aux
+      TYPE(radial_interpolation_type), TARGET            :: aux
 
       basis%nset = 1
       basis%nsgf = 1
@@ -145,26 +148,24 @@ CONTAINS
       rows = 0
       terms = 0.0_dp
       handled = 0
-      DO i = 1, 2
+      DO i = 1, 3
+         IF (i == 3) DEALLOCATE (aux%short_moments, aux%short_abscissae)
          b = REAL(i + 2, dp)
          CALL prepare_derivatives(coeff, MERGE(budget, 1_int_8, i == 1), 1, 1, 512, 2, &
                                   2.0_dp, 0.0_dp, ao, grad, b)
-         IF (coeff%active()) THEN
-            CALL register_atom(coeff, basis, basis, aux, 2.0_dp, 2.0_dp, 0.0_dp, 1, 1, origin, rows, origin, rows)
-         END IF
-         CALL start_worker(worker, coeff)
-         force = 0.0_dp
-         IF (worker%active()) THEN
-            IF (compute_cube(worker, 3.0_dp*point, 3.0_dp*point(:, 1), 0.0_dp)) ERROR STOP "Empty AO image"
-            IF (.NOT. compute_cube(worker, point, point(:, 1), 0.0_dp)) ERROR STOP "Missing AO image"
-            CALL finish_worker(worker, force)
-            handled = handled + 1
-         ELSE
-            u = 2.0_dp*b(1)
-            force(1, 2) = -4.0_dp*LOG(2.0_dp)*u
-            force(1, 3) = 0.25_dp*u
-            force(1, 1) = -SUM(force(1, 2:3))
-         END IF
+         CALL register_atom(coeff, basis, basis, aux, 2.0_dp, 2.0_dp, 0.0_dp, 1, 1, origin, rows, origin, rows)
+         CALL start_worker(worker, coeff, gpu)
+         IF (compute_cube(worker, 3.0_dp*point, 3.0_dp*point(:, 1), 0.0_dp)) ERROR STOP "Empty AO image"
+         IF (.NOT. compute_cube(worker, point, point(:, 1), 0.0_dp)) ERROR STOP "Missing AO image"
+         CALL finish_worker(worker, force)
+         IF (gpu) handled = handled + 1
+         u = 2.0_dp*b(1)
+         IF (i == 3) u = b(1)*(pi/LOG(2.0_dp))**1.5_dp*ERF(SQRT(LOG(2.0_dp)))
+         expected = 0.0_dp
+         expected(1, 2) = -4.0_dp*LOG(2.0_dp)*u
+         expected(1, 3) = 0.25_dp*u
+         expected(1, 1) = -SUM(expected(1, 2:3))
+         IF (ANY(ABS(force - expected) > 1.0e-12_dp)) ERROR STOP "Incorrect analytic force"
          CALL finish_derivatives(coeff)
          terms = terms + force
       END DO
