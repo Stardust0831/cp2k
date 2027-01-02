@@ -32,7 +32,7 @@ struct DerivativeConfig {
 };
 
 // Nonzero Cartesian monomials of an AO, or a primitive row of the RI
-// transformation. table is an offset in the Fortran radial moment array.
+// transformation. table indexes a Gaussian (AO) or the radial moments (RI).
 struct Term {
   int power[3] = {}, table = 0;
   double alpha = 0, weight = 0;
@@ -73,6 +73,7 @@ struct Atom {
   int first_ao = 0, first_ri = 0, end = 0;
   std::vector<int> first, rows;
   std::vector<Term> ao, ri;
+  std::vector<double> exponents;
 };
 
 enum class Stage { field, potential, adjoint };
@@ -132,7 +133,8 @@ DLP_HOST_DEVICE inline double monomial(const Term &t, const double *r,
 
 // All backends use the same Cartesian contraction and cutoff.
 DLP_HOST_DEVICE inline void evaluate_ao(const View &v, const Basis &basis,
-                                        int j, int mu, int g) {
+                                        int j, int mu, int g,
+                                        const double *gaussians = nullptr) {
   const int id = v.selected[j];
   double r[3], value = 0, grad[3] = {};
   const double r2 =
@@ -142,7 +144,9 @@ DLP_HOST_DEVICE inline void evaluate_ao(const View &v, const Basis &basis,
   if (g < v.cube.npoints && r2 <= basis.cutoff) {
     for (int k = basis.first[mu]; k < basis.first[mu + 1]; ++k) {
       const Term &t = basis.ao[k];
-      const double p = monomial(t, r), e = exp(-t.alpha * r2);
+      const double p = monomial(t, r);
+      const double e = gaussians ? gaussians[size_t(t.table) * v.ng + g]
+                                 : exp(-t.alpha * r2);
       value += t.weight * p * e;
       for (int d = 0; d < 3; ++d) {
         const double dp = t.power[d] ? t.power[d] * monomial(t, r, d) : 0;
@@ -294,7 +298,7 @@ struct Worker {
   std::vector<int> selected;
   std::vector<double> peak;
   bool visit(Stage stage);
-  virtual void contract(Stage stage, const Basis &basis, bool add) = 0;
+  virtual void contract(Stage stage, const Atom &atom, bool add) = 0;
   virtual void start(const Cube &cube) = 0;
   virtual void screen() = 0;
   virtual void weight() = 0;

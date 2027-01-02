@@ -673,7 +673,8 @@ struct GpuWorker final : Worker, Workspace {
            plan.add(v.forces, 3 * (size_t(c.nimages) + v.nl));
   }
 
-  void contract(Stage stage, const Basis &basis, bool add) override {
+  void contract(Stage stage, const Atom &atom, bool add) override {
+    const auto &basis = atom.basis;
     const int nl = v.nl, ng = v.ng, size = nl * ng;
     const int count = v.count;
     const bool ri = stage == Stage::potential;

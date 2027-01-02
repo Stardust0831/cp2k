@@ -44,13 +44,13 @@ bool Worker::visit(Stage stage) {
       }
       selected[v.count++] = i;
       if (size_t(v.count) == selected.size()) {
-        contract(stage, atom.basis, any);
+        contract(stage, atom, any);
         v.count = 0;
         any = true;
       }
     }
     if (v.count) {
-      contract(stage, atom.basis, any);
+      contract(stage, atom, any);
       any = true;
     }
   }
@@ -69,6 +69,7 @@ static void gemm(char ta, char tb, int m, int n, int k, const double *a,
 struct HostWorker final : Worker {
   std::vector<std::vector<double>> buffers;
   std::vector<int> points, rows;
+  std::vector<double> gaussians;
 
   explicit HostWorker(const Coefficients &coeff) : Worker(coeff) {
     const size_t ng = v.ng, nl = v.nl, size = ng * nl;
@@ -168,15 +169,25 @@ struct HostWorker final : Worker {
       v.forces[3 * image.force + d] += term[d];
   }
 
-  void contract(Stage stage, const Basis &basis, bool add) override {
+  void contract(Stage stage, const Atom &atom, bool add) override {
+    const auto &basis = atom.basis;
     const int id = selected[0], k = basis.nao;
     if (stage == Stage::potential)
       return potential(basis, id);
+    const auto &image = v.images[id];
+    // Contracted orbitals on the same centre share their primitive Gaussians.
+    gaussians.resize(atom.exponents.size() * v.ng);
+    for (int g = 0; g < v.ng; ++g) {
+      double r[3];
+      const double r2 = relative_position(v.points + 3 * g, image.center, r);
+      if (r2 <= basis.cutoff)
+        for (size_t i = 0; i < atom.exponents.size(); ++i)
+          gaussians[i * v.ng + g] = std::exp(-atom.exponents[i] * r2);
+    }
     for (int mu = 0; mu < k; ++mu)
       for (int g = 0; g < v.ng; ++g)
-        evaluate_ao(v, basis, 0, mu, g);
+        evaluate_ao(v, basis, 0, mu, g, gaussians.data());
     View panel = v;
-    const auto &image = v.images[id];
     panel.nl = 0;
     for (int l = 0; l < v.nl; ++l)
       if (image.rows[l] >= 0)
@@ -239,6 +250,13 @@ extern "C" void ri_rs_dlp_basis(Coefficients *s, const Basis *host,
   b = *host;
   atom.first.assign(b.first, b.first + b.nao + 1);
   atom.ao.assign(b.ao, b.ao + b.nterms);
+  auto &exponents = atom.exponents;
+  for (auto &t : atom.ao) {
+    const auto it = std::find(exponents.begin(), exponents.end(), t.alpha);
+    t.table = it - exponents.begin();
+    if (it == exponents.end())
+      exponents.push_back(t.alpha);
+  }
   atom.ri.assign(b.ri, b.ri + b.nraw);
   b.first = atom.first.data();
   b.ao = atom.ao.data();
